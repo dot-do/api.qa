@@ -1,0 +1,21 @@
+// PoC (studio#32) — dynamic vitest-compatible execution in Worker Loader
+// isolates. LOCAL DEV ONLY: `npx wrangler dev -c poc/wrangler.jsonc` runs the
+// Worker Loader binding in workerd today with no beta gate. Never deployed —
+// the production mount lives in the main worker (wrangler.jsonc, SUITE_LOADER
+// enrolled 2026-08-08; live probe: https://api.qa/health?exec=1).
+{
+  "name": "api-qa-exec-poc",
+  "main": "worker.ts",
+  "compatibility_date": "2026-07-01",
+  "workers_dev": false,
+
+  // The dynamic-isolate primitive: spawns a fresh isolate per suite digest,
+  // module map + env + outbound + limits all parent-controlled.
+  "worker_loaders": [{ "binding": "SUITE_LOADER" }],
+
+  // Same-worker loopback egress gateway (the apis-vin / api.qa shape): every
+  // isolate fetch rides globalOutbound to PocGateway.fetch (the A.8.6.3
+  // network floor), and the runner drains the out-of-band violation record
+  // through the drainViolations RPC on this same binding.
+  "services": [{ "binding": "SUITE_OUTBOUND", "service": "api-qa-exec-poc", "entrypoint": "PocGateway" }]
+}
