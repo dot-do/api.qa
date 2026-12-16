@@ -104,8 +104,9 @@ attack surface than hardware VMs; §6 treats the loaded suite as fully
 hostile anyway and relies on the binding/egress model, not on V8 alone.
 
 **Pricing.** $0.002 per unique dynamic Worker loaded per day (waived during
-beta) + standard Workers CPU/invocation charges. Content-hash ids mean an
-unchanged suite is one "unique worker" per day regardless of run count.
+beta) + standard Workers CPU/invocation charges. The id covers the target and
+the per-run seed as well as the suite bytes (§4), so each attested run is one
+"unique worker".
 
 **Modules / npm reality.** The loader takes **source strings**, not packages:
 there is no npm install, no `node_modules` resolution, and no bundler inside
@@ -332,9 +333,10 @@ POST /suite  (runner: axp-exec@1)          card path: published-test-suite check
   verdict = judge(assertion log + egress transcript)   → evidence bundle → attest
 ```
 
-The isolate id is the content hash Cloudflare recommends: suite digest +
-harness version. Same bytes → same id → warm reuse is a pure optimization;
-different bytes → new isolate by construction. No state may live in the
+The isolate id is a hash of the whole program, as Cloudflare requires: suite
+digest + harness version + a SHA-256 over every loaded module and limit. That
+includes the generated modules holding the target's origin, vars, seed and
+sandbox flag, so two targets pinning the same suite never share an isolate. No state may live in the
 isolate between runs (Cloudflare guarantees nothing about reuse), and none
 does: the reporter binding streams events out as they happen.
 

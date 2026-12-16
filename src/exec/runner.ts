@@ -4,11 +4,12 @@
  *
  * A.8.6.3's execution invariants, mapped onto the Worker Loader primitive:
  *
- *   FRESH, SINGLE-USE ISOLATE — the loader id is derived from (artifact
- *   digest, harness version): same bytes MAY warm-reuse a compiled isolate as
- *   a pure optimization (Cloudflare's own recommendation), different bytes
- *   get a new isolate by construction, and NO run state survives — the run's
- *   entire result crosses the boundary once, as the entry's Response body.
+ *   FRESH, SINGLE-USE ISOLATE — the loader id covers EVERYTHING the loaded
+ *   program contains (`loaderProgramId`): the suite bytes, the harness, and
+ *   the target's origin, vars, seed and sandbox flag. Two targets never share
+ *   a program, so neither the modules nor a suite's module globals can carry
+ *   one target's data into another's verdict. The run's entire result crosses
+ *   the boundary once, as the entry's Response body.
  *
  *   ZERO AMBIENT AUTHORITY — `env` is the EMPTY OBJECT, always. No
  *   SIGNING_KEY, no KV, no DO namespaces, no loader binding (no recursion),
@@ -61,6 +62,7 @@ import {
   type GateViolation,
   validateDialectSource,
 } from './dialect.js'
+import { canonicalJson, sha256Hex } from '../digest.js'
 import { VITEST_SUBSET_SOURCE } from './vitest-subset-source.js'
 
 /**
@@ -461,6 +463,23 @@ export function buildWorkerCode(req: ExecRunRequest, outbound: unknown): WorkerC
   }
 }
 
+/**
+ * The loader id for one assembled program. The platform skips the code
+ * callback while an id is warm, so anything the callback returns that the id
+ * does not cover is silently the FIRST caller's. Hence: a full SHA-256 over
+ * the whole `WorkerCode`, by construction, not a list of fields to keep in
+ * step. `globalOutbound` is the one exclusion — a live binding with no bytes
+ * to hash, and the same one for every run of a deployment; a per-run or
+ * per-tenant outbound would have to be named in the id too.
+ *
+ * The seed is compiled in and fresh per attested run, so each such run is its
+ * own program: one billed program and one cold load per run.
+ */
+export async function loaderProgramId(code: WorkerCodeLike, digest?: string): Promise<string> {
+  const { globalOutbound: _binding, ...content } = code
+  return `vitest1:${digest ?? 'inline'}:${HARNESS_VERSION}:${await sha256Hex(canonicalJson(content))}`
+}
+
 // ---------------------------------------------------------------------------
 // The hosted runner
 // ---------------------------------------------------------------------------
@@ -539,11 +558,8 @@ export function workerLoaderExecRunner(
       const started = Date.now()
 
       try {
-        // Content-hash id (Cloudflare's own recommendation): same digest +
-        // harness ⇒ same id (warm reuse is a pure optimization), different
-        // bytes ⇒ a different isolate by construction.
-        const id = `vitest1:${req.digest ?? 'inline'}:${HARNESS_VERSION}`
-        const stub = loader.get(id, () => buildWorkerCode(req, opts.outbound))
+        const code = buildWorkerCode(req, opts.outbound)
+        const stub = loader.get(await loaderProgramId(code, req.digest), () => code)
 
         let timer: ReturnType<typeof setTimeout> | undefined
         const breaker = new Promise<'breaker'>((resolve) => {
