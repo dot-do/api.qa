@@ -1,0 +1,6 @@
+{
+  "pages@1": {
+    "when": { "readPost": "I read post \"<value>\"" },
+    "then": { "postTitle": "the post API returns the title \"<value>\"" }
+  }
+}

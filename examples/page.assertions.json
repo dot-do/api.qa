@@ -1,0 +1,24 @@
+{
+  "pages/announcement@1": {
+    "inputs": { "title": "string", "other": "string" },
+    "then": [
+      { "use": "pages/post@1", "with": { "title": "<title>" } },
+      { "use": "pages/home@1", "with": { "other": "<other>" } }
+    ]
+  },
+  "pages/post@1": {
+    "inputs": { "title": "string" },
+    "then": [
+      { "postTitle": "<title>" },
+      "the MCP tool returns the same post and title"
+    ]
+  },
+  "pages/home@1": {
+    "inputs": { "other": "string" },
+    "then": [
+      "the HTML home page shows that title and omits \"<other>\"",
+      "the Markdown home page follows the same rule",
+      "the JSON home page returns that title"
+    ]
+  }
+}

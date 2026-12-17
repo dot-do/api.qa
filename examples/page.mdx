@@ -1,0 +1,33 @@
+---
+$context: https://schema.org.ai
+$type: Feature
+$id: https://example.com/specs/launch-announcement
+feature: Readers see the right launch date on each site
+vocabulary: [pages@1]
+scenarios:
+  - scenario: Read the launch announcement on the <surface> site
+    given: I am on the <surface> site
+    when: { readPost: launch }
+    then:
+      use: pages/announcement@1
+      with:
+        title: <title>
+        other: <other>
+    examples:
+      - surface: preview
+        title: Doors open Friday
+        other: Doors open Monday
+      - surface: production
+        title: Doors open Monday
+        other: Doors open Friday
+---
+
+# Which day do the doors open?
+
+The editor has moved opening day to Friday. Reviewers should see Friday on
+the preview site. Until the editor publishes the change, readers should
+still see Monday on the public site.
+
+Check the announcement in the post API, the MCP tool and the HTML, Markdown
+and JSON versions of the home page. In HTML and Markdown, showing both dates
+would leave readers guessing which one to trust.
