@@ -1,11 +1,13 @@
 // One App installation and one Test repository. No candidate-supplied URLs.
 import { createPrivateKey, sign } from 'node:crypto'
-import { pinnedProfiles } from './listings-profiles.mjs'
+import { pinnedProfiles, sha256 } from './listings-profiles.mjs'
 import { verify } from '../../primitives.org.ai/packages/digital-specs/src/verify.mjs'
 import { previewClaims, previewSubject } from './preview-verification.mjs'
 
 export const checkName = 'api.qa / Test behavior'
 export const testRepository = 'dot-do/preview-verification-test'
+export const checkId = (policy, headSha, rerun = '') =>
+  'api.qa-test-' + sha256(JSON.stringify([policy, headSha, rerun]))
 const pin = '411d77f1099aabff0061a88fd642b38c9e7e7be20e58095b4e87cefa69a9cdbd'
 const id = n => Number.isSafeInteger(n) && n > 0
 const sha = value => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value) && !/^0+$/.test(value)
@@ -75,6 +77,17 @@ export function testGitHub({ policy, pem, poll, transport = fetch, now = Date.no
     for (const headSha of heads) {
       const data = await api('/commits/' + headSha + '/check-suites?app_id=' + appId)
       const suites = data.check_suites.filter(s => s.app?.id === appId && s.head_sha === headSha && id(s.id))
+      // Some installations have no suite until the App creates its first
+      // run. Recover an interrupted POST before asking GitHub to create it.
+      if (data.check_suites.length === 0) {
+        const externalId = checkId(policy, headSha)
+        const list = await api('/commits/' + headSha + '/check-runs?app_id=' + appId + '&filter=all&per_page=100')
+        const run = findRun(list, externalId) ?? await createRun(headSha, externalId)
+        const checkSuiteId = run.check_suite?.id
+        if (!id(checkSuiteId)) throw Error('No GitHub suite for the Test run')
+        checkRun(run, { headSha, checkSuiteId }, externalId)
+        suites.push({ id: checkSuiteId })
+      }
       if (!suites.length) continue
       if (suites.length !== 1) throw Error('Ambiguous Test suite')
       jobs.push({
@@ -85,6 +98,18 @@ export function testGitHub({ policy, pem, poll, transport = fetch, now = Date.no
     return jobs
   }
 
+  function findRun(list, externalId) {
+    if (list.total_count !== list.check_runs.length) throw Error('Test suite exceeds fixture limit')
+    const matches = list.check_runs.filter(run => run.external_id === externalId)
+    if (matches.length > 1) throw Error('Ambiguous Test check')
+    return matches[0]
+  }
+  function createRun(headSha, externalId) {
+    return api('/check-runs', 'POST', {
+      name: checkName, external_id: externalId, head_sha: headSha, status: 'in_progress',
+      output: { title: 'Waiting for the Test preview', summary: 'Checking the corrected price over HTTP and MCP.' },
+    })
+  }
   function checkRun(run, job, externalId) {
     if (!id(run?.id) || run.head_sha !== job.headSha || run.check_suite?.id !== job.checkSuiteId ||
         run.app?.id !== appId || run.external_id !== externalId || run.name !== checkName) {
@@ -100,13 +125,7 @@ export function testGitHub({ policy, pem, poll, transport = fetch, now = Date.no
         suite.repository?.id !== repositoryId) throw Error('GitHub suite identity mismatch')
     // Reconcile an interrupted create before submitting another POST.
     const list = await api(path + '/check-runs?filter=all&per_page=100')
-    if (list.total_count !== list.check_runs.length) throw Error('Test suite exceeds fixture limit')
-    const matches = list.check_runs.filter(run => run.external_id === externalId)
-    if (matches.length > 1) throw Error('Ambiguous Test check')
-    const run = matches[0] ?? await api('/check-runs', 'POST', {
-      name: checkName, external_id: externalId, head_sha: job.headSha, status: 'in_progress',
-      output: { title: 'Waiting for the Test preview', summary: 'Checking the corrected price over HTTP and MCP.' },
-    })
+    const run = findRun(list, externalId) ?? await createRun(job.headSha, externalId)
     return checkRun(run, job, externalId)
   }
   async function complete(job, externalId, runId, readCurrent) {

@@ -2,6 +2,8 @@
 
 The [local receiver](github-check.mjs) accepts GitHub App check requests and prepares a queued `api.qa / behavior` check. Run `node --test examples/github-check.test.mjs` from the api.qa root. The tests use signed synthetic requests and an in-memory queue.
 
+The separate [Test service](test-app.md) uses this receiver, a SQLite worker and a GitHub reporter restricted to the dedicated fixture. It supports both signed deliveries and polling.
+
 ## Keep the Apps independent
 
 Register the [private manifest template](github-app-manifest.json) separately from the deployment App. Replace all `.invalid` URLs with endpoints you control and implement the [GitHub manifest registration flow](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest). Give api.qa its own App ID, installation, webhook secret and private key. Only api.qa should own its check and approved profiles. The template requests Checks write access and subscribes to [check suites](https://docs.github.com/en/webhooks/webhook-events-and-payloads#check_suite).

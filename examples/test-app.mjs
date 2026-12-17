@@ -11,8 +11,7 @@ import { pathToFileURL } from 'node:url'
 import { loadPreviewRuntime } from '../../dotdo/poc/definition-preview/runtime.mjs'
 import { createRegistryClient } from '../../platform/github/registry.mjs'
 import { receiveGitHubCheck } from './github-check.mjs'
-import { sha256 } from './listings-profiles.mjs'
-import { testGitHub, testPolicy } from './test-github.mjs'
+import { checkId, testGitHub, testPolicy } from './test-github.mjs'
 import { openCheckWorker } from './worker.mjs'
 
 const initial = job => ['suite', job.appId, job.checkSuiteId, job.headSha].join(':')
@@ -52,7 +51,7 @@ export function openTestApp({ filename, worker, github, policy, secret, log = co
   }
   async function publish() {
     for (const { key, job, completed } of worker.listDeliveries()) {
-      const externalId = 'api.qa-test-' + sha256(JSON.stringify([policy, key, job]))
+      const externalId = checkId(policy, job.headSha, key === initial(job) ? '' : key)
       const saved = lookup.get(externalId)
       if (saved?.posted || (saved && !completed) || retry.get(externalId) > Date.now()) continue
       try {
