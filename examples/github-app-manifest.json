@@ -1,0 +1,12 @@
+{
+  "name": "api.qa behavior checks",
+  "url": "https://api.qa.invalid/",
+  "hook_attributes": {
+    "url": "https://api.qa.invalid/github/checks",
+    "active": true
+  },
+  "redirect_url": "https://api.qa.invalid/github/registered",
+  "public": false,
+  "default_permissions": { "checks": "write" },
+  "default_events": ["check_suite"]
+}
