@@ -71,8 +71,15 @@ export async function inspectPreview(job, { policy, resolveTest, compileGherkin 
   // Read the text again independently. Even if a proposal omits a check,
   // the behavior probes still come from the original approved profile.
   let compiled = null
+  let lines
   try {
-    compiled = compileListingCases(compileGherkin(source, { uri: key.path }))
+    const document = compileGherkin(source, { uri: key.path })
+    compiled = compileListingCases(document)
+    const c = document.cases[0]
+    if (compiled.length === 1) {
+      const [, , listing, isolated, mcp] = c.steps
+      lines = { contract: c.scenarioLine ?? c.line, listing: listing.line, isolated: isolated.line, mcp: mcp.line }
+    }
   } catch { /* Invalid or removed promises cannot weaken the baseline. */ }
   // This narrow profile requires exactly three static requests. Full API
   // discovery remains a separate check, run once per surface when required.
@@ -116,6 +123,6 @@ export async function inspectPreview(job, { policy, resolveTest, compileGherkin 
     approvedPolicy, proposedPolicy, policyStatus, ...(generation === undefined ? {} : { generation }),
     deployment, profileSha256: job.profileSha256, profile: profile.name,
     summary: evidence.summary, failed: evidence.failed, inconclusive: evidence.inconclusive,
-    replay,
+    replay, ...(lines ? { lines } : {}),
   }
 }

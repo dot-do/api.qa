@@ -138,5 +138,12 @@ export function openCheckWorker({
     }
   }
 
-  return { enqueueOnce, processNext, report, close: () => db.close() }
+  // A reporter can recover pending deliveries after a restart without
+  // receiving database credentials from the preview or persisting verdicts.
+  const deliveries = db.prepare('SELECT delivery,job,completed FROM check_jobs WHERE scope = ? ORDER BY id')
+  function listDeliveries() {
+    return deliveries.all(scope).map(({ delivery, job, completed }) =>
+      ({ key: delivery, job: JSON.parse(job), completed: Boolean(completed) }))
+  }
+  return { enqueueOnce, processNext, report, listDeliveries, close: () => db.close() }
 }
