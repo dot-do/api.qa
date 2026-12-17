@@ -3,11 +3,11 @@ import { sha256 } from './listings-profiles.mjs'
 
 // Read only the fields named by the pinned requirement. A missing capture,
 // mismatched request or incomplete body cannot satisfy that requirement.
-function project(items, requirement) {
+function project(items, requirement, baseUrl = 'https://local.test') {
   const matches = items.filter(item => item.role === 'pinned:' + requirement.id)
   if (matches.length !== 1) return
   const item = matches[0]
-  if (item.error || item.method !== requirement.method || item.url !== 'https://local.test' + requirement.path ||
+  if (item.error || item.method !== requirement.method || item.url !== baseUrl + requirement.path ||
       !Number.isInteger(item.status)) return
   const actual = { status: item.status }
   if (item.status !== requirement.expect.status || !requirement.expect.paths) return actual
@@ -88,10 +88,10 @@ export function replayStatus(replay) {
   return replay.staleControl.summary.inconclusive ? 'inconclusive' : 'fail'
 }
 
-export function replayProfile(profile, items) {
+export function replayProfile(profile, items, baseUrl) {
   const observations = []
   for (const requirement of profile.requirements) {
-    const actual = project(items, requirement)
+    const actual = project(items, requirement, baseUrl)
     if (actual) observations.push({ id: profile.name + '/' + requirement.id, actual })
   }
   return compare([profile], observations)

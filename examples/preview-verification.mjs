@@ -67,13 +67,36 @@ export async function inspectPreview(job, { policy, resolveTest, compileGherkin 
   if (!target) return pending('Waiting for preview')
   if (!matchesPreview(target, key, policy.runtimeDigest)) return pending('Preview identity mismatch')
   const { source, fetch, generation, receipt: { deployment } } = target
+  const result = await observeListingProfile({
+    profile, source, uri: key.path, compileGherkin, baseUrl: 'https://local.test',
+    fetcher: async (url, init) => {
+      if (new URL(url).origin !== 'https://local.test') throw Error('Unexpected preview origin')
+      const response = await fetch(new Request(url, init))
+      if (response.status >= 300 && response.status < 400) throw Error('Unexpected preview redirect')
+      return response
+    },
+  })
+  let latest
+  try { latest = await resolveTest(key) }
+  catch { return pending('Preview registry unavailable') }
+  if (!matchesPreview(latest, key, policy.runtimeDigest) || latest.receipt.deployment !== deployment ||
+      latest.generation !== generation) return pending('Preview changed during verification')
+  return {
+    ...result, attested: false, environment: 'Test', headSha: job.headSha,
+    ...(generation === undefined ? {} : { generation }), deployment, profileSha256: job.profileSha256,
+  }
+}
 
+// The private Test registry and public URL transports share one observation
+// plan. Each caller independently binds its deployment before and after it.
+export async function observeListingProfile({ profile, source, uri, compileGherkin, baseUrl, fetcher }) {
+  if (typeof fetcher !== 'function') throw Error('Missing listing transport')
   // Read the text again independently. Even if a proposal omits a check,
   // the behavior probes still come from the original approved profile.
   let compiled = null
   let lines
   try {
-    const document = compileGherkin(source, { uri: key.path })
+    const document = compileGherkin(source, { uri })
     compiled = compileListingCases(document)
     const c = document.cases[0]
     if (compiled.length === 1) {
@@ -85,21 +108,16 @@ export async function inspectPreview(job, { policy, resolveTest, compileGherkin 
   // discovery remains a separate check, run once per surface when required.
   const observer = new Observer({
     allowWrites: true, budget: 3, delayMs: 0, timeoutMs: 2000, maxBodyBytes: 16384,
-    fetcher: async (url, init) => {
-      if (new URL(url).origin !== 'https://local.test') throw Error('Unexpected preview origin')
-      const response = await fetch(new Request(url, init))
-      if (response.status >= 300 && response.status < 400) throw Error('Unexpected preview redirect')
-      return response
-    },
+    fetcher,
   })
   for (const { id, kind, method, path, body } of profile.requirements) {
     if (kind !== 'endpoint' || !(method === 'GET' && path.startsWith('/listings/') ||
           method === 'POST' && path === '/mcp' && body?.params?.name === 'listings_get')) {
       throw Error('Unsupported preview requirement')
     }
-    await observer.observe('pinned:' + id, 'https://local.test' + path, { method, body, accept: 'application/json' })
+    await observer.observe('pinned:' + id, baseUrl + path, { method, body, accept: 'application/json' })
   }
-  const evidence = replayProfile(profile, observer.items)
+  const evidence = replayProfile(profile, observer.items, baseUrl)
   const reply = readReply(observer.items)
   const replay = {
     claims: previewClaims(profile),
@@ -113,15 +131,8 @@ export async function inspectPreview(job, { policy, resolveTest, compileGherkin 
   const approvedPolicy = 'required'
   const proposedPolicy = compiled?.length === 1 ? compiled[0].proposedPolicy ?? 'required' : null
   const policyStatus = proposedPolicy === null ? 'inconclusive' : proposedPolicy === approvedPolicy ? 'pass' : 'fail'
-  let latest
-  try { latest = await resolveTest(key) }
-  catch { return pending('Preview registry unavailable') }
-  if (!matchesPreview(latest, key, policy.runtimeDigest) || latest.receipt.deployment !== deployment ||
-      latest.generation !== generation) return pending('Preview changed during verification')
   return {
-    status, contractStatus, mcpReply, attested: false, environment: 'Test', headSha: job.headSha,
-    approvedPolicy, proposedPolicy, policyStatus, ...(generation === undefined ? {} : { generation }),
-    deployment, profileSha256: job.profileSha256, profile: profile.name,
+    status, contractStatus, mcpReply, approvedPolicy, proposedPolicy, policyStatus, profile: profile.name,
     summary: evidence.summary, failed: evidence.failed, inconclusive: evidence.inconclusive,
     replay, ...(lines ? { lines } : {}),
   }
