@@ -2,17 +2,19 @@
  * The vitest integration — run api.qa's conformance gate INSIDE a vitest
  * suite, in-process, against a Worker-style handler or a URL.
  *
- *   import 'autonomous-qa/vitest'            // registers the matchers (side-effect)
+ *   import { describe, it, beforeAll, expect } from 'vitest'
+ *   import { describeConformance, registerConformanceMatchers } from 'autonomous-qa/vitest'
  *   import worker from '../src/worker.js'
  *   import spec from '../spec/pinned.json?raw'
  *
+ *   registerConformanceMatchers(expect)
  *   it('conforms to the pinned contract', async () => {
  *     await expect(worker).toConform(spec)   // gradePinned() must pass
  *   })
  *
  * Or expand every pinned requirement into its own test case:
  *
- *   describeConformance({ target: worker, spec, expectedDigest })
+ *   describeConformance({ target: worker, spec, expectedDigest }, { describe, it, beforeAll, expect })
  *
  * ⚠️  THE MATCHERS ARE ASYNC — ALWAYS `await` THE ASSERTION. ⚠️  An un-awaited
  * `expect(worker).toConform(spec)` is a silent false-green: vitest records the
@@ -164,7 +166,7 @@ const globalApi = (): VitestApi | undefined => {
 /**
  * Expand every requirement of a pinned spec into its own vitest case:
  *
- *   describeConformance({ target: worker, spec, expectedDigest })
+ *   describeConformance({ target: worker, spec, expectedDigest }, { describe, it, beforeAll, expect })
  *
  * One grading pass runs in `beforeAll` (the digest is checked BEFORE any probe
  * fires — a drifted spec fails the whole block); then one `it` per pinned

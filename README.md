@@ -105,11 +105,15 @@ handler (probes dispatched in memory, no socket) or a dev URL:
   probe fires).
 
 ```ts
+import { describe, it, beforeAll, expect } from 'vitest'
 import { describeConformance } from 'autonomous-qa/vitest'
 import worker from '../src/worker'
 import spec from '../spec/apis-ax-axp-2.6.0.spec.json?raw'
 
-describeConformance({ target: worker, spec, expectedDigest: '<pin>' })
+describeConformance(
+  { target: worker, spec, expectedDigest: '<pin>' },
+  { describe, it, beforeAll, expect },
+)
 ```
 
 **Inside `@cloudflare/vitest-pool-workers`** test files run in workerd and
@@ -123,6 +127,7 @@ the API:
 import { describe, it, beforeAll, expect } from 'vitest'
 import { SELF } from 'cloudflare:test'
 import { describeConformance, registerConformanceMatchers } from 'autonomous-qa/vitest'
+import spec from '../spec/apis-ax-axp-2.6.0.spec.json?raw'
 
 registerConformanceMatchers(expect)   // enables await expect(target).toConform(spec)
 describeConformance(
@@ -139,7 +144,7 @@ resolve). `assertConforms` needs none of this.
 
 ```sh
 npm install
-npm test          # 50 tests, fully hermetic (in-memory targets, loopback self-test)
+npm test          # in-memory targets and loopback self-test
 npm run build     # tsc → dist (CLI bin + module)
 npm run dev       # wrangler dev (the Worker mount)
 ```

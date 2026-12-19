@@ -104,8 +104,9 @@ attack surface than hardware VMs; §6 treats the loaded suite as fully
 hostile anyway and relies on the binding/egress model, not on V8 alone.
 
 **Pricing.** $0.002 per unique dynamic Worker loaded per day (waived during
-beta) + standard Workers CPU/invocation charges. Content-hash ids mean an
-unchanged suite is one "unique worker" per day regardless of run count.
+beta) + standard Workers CPU/invocation charges. The id covers the target and
+the per-run seed as well as the suite bytes (§4), so each attested run is one
+"unique worker".
 
 **Modules / npm reality.** The loader takes **source strings**, not packages:
 there is no npm install, no `node_modules` resolution, and no bundler inside
@@ -311,32 +312,32 @@ POST /suite  (runner: axp-exec@1)          card path: published-test-suite check
   resolve artifact (inline / stored / npm / same-origin URL)
         │  verify integrity + digest — refuse before anything executes
         ▼
-  env.SUITE_LOADER.get(`exec:${suiteDigest}:${HARNESS_VERSION}`, () => ({
-    compatibilityDate: PINNED_COMPAT_DATE,        // api.qa's constant, not the card's
-    mainModule: 'entry.mjs',                      // api.qa's wrapper, not the suite
-    modules: {
-      'entry.mjs':  { js: HARNESS_ENTRY },        // installs globals (unless opted out) → import suite → collect → run → report
-      'vitest':     { js: VITEST_SHIM },          // describe/it/expect harness — same impl as the globals
-      'axp:suite':  { js: CONTEXT_MODULE },       // target, vars, http
-      'suite.mjs':  { js: suiteSource },          // THE published code, verbatim
-    },
-    env: { REPORTER: ctx.exports.SuiteReporter({ props: { runId } }) },   // the ONLY binding
-    globalOutbound: ctx.exports.SuiteEgressGateway({ props: { origin, methods, budget, runId } }),
-    limits: { cpuMs: EXEC_CPU_MS, subRequests: MAX_EXEC_REQUESTS },
-  }))
+  const code = buildWorkerCode(req, outbound)
+  const id = await loaderProgramId(code, req.digest)
+  const stub = env.SUITE_LOADER.get(id, () => code)
         │
         ▼
-  stub.getEntrypoint().fetch('https://run/')  raced against EXEC_DEADLINE_MS
+  stub.getEntrypoint().fetch('https://run/')  raced against the wall-clock limit
         │
         ▼
   verdict = judge(assertion log + egress transcript)   → evidence bundle → attest
 ```
 
-The isolate id is the content hash Cloudflare recommends: suite digest +
-harness version. Same bytes → same id → warm reuse is a pure optimization;
-different bytes → new isolate by construction. No state may live in the
-isolate between runs (Cloudflare guarantees nothing about reuse), and none
-does: the reporter binding streams events out as they happen.
+The isolate id is a hash of the whole program, as Cloudflare requires: suite
+digest + harness version + a SHA-256 over every loaded module and limit. That
+includes the generated modules holding the target's origin, vars, seed and
+sandbox flag, so two targets pinning the same suite never share an isolate.
+The live outbound binding must be the same throughout a deployment because
+its identity is excluded from the hash.
+
+Identical programs can reuse a warm module graph. Each invocation creates a
+fresh harness. The first import records the suite's top-level registrations.
+Later invocations replay those registrations in order. A named export runs
+once per invocation after that step. The entry restores the previous globals
+after success or failure. If another invocation arrives in the same isolate
+while the first is running, the entry returns a busy response (409). The
+parent reports a failed run that can be retried and leaves the gateway
+record for the active invocation.
 
 `compatibilityDate` is **api.qa's pinned constant**, recorded in the evidence
 bundle — the card does not choose runtime semantics. Bumping it is a verifier

@@ -371,26 +371,22 @@ const IDENTIFIER_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/
  * name is the shared harness's own member. Used verbatim by BOTH the local
  * `data:` module graph and the hosted isolate's module map.
  */
-export function vitestShimSource(runId: string): string {
+export function vitestShimSource(runId: string, recordImports = false): string {
   // Every export resolves the CURRENT run's harness at call time, and
   // top-level registrations are recorded so a warm isolate can replay them:
   // an ES module evaluates once per isolate, so on a second run of the same
   // bytes `import('./suite-tests.mjs')` re-registers nothing — the harness is
-  // new, the suite's describe/it calls are not. `__replay()` (the entry calls
-  // it on a warm run) re-issues exactly the top-level calls of the first
-  // evaluation; nested registrations re-happen inside the replayed describe
-  // bodies and are not recorded again (depth > 0).
+  // new, the suite's describe/it calls are not. The hosted entry finishes
+  // recording before it invokes a named export, which registers its own
+  // tests on every run. Local runs always load a fresh module graph.
   return (
     // Resolved at CALL time: the entry replaces the registry object per run.
     `const cur = () => globalThis[${JSON.stringify(RUN_REGISTRY_KEY)}][${JSON.stringify(runId)}].api\n` +
     `const recorded = []\n` +
     `let depth = 0\n` +
-    `let served = 0\n` +
-    // The warmth signal lives in THIS module instance (one per module graph =
-    // one per isolate), never on globalThis, which a test host shares.
-    `export const __beginRun = () => served++ > 0\n` +
+    `let recording = ${recordImports}\n` +
     `const wrap = (name, nests) => (...args) => {\n` +
-    `  if (depth === 0) recorded.push([name, args])\n` +
+    `  if (recording && depth === 0) recorded.push([name, args])\n` +
     `  if (!nests) return cur()[name](...args)\n` +
     `  depth += 1\n` +
     `  try { return cur()[name](...args) } finally { depth -= 1 }\n` +
@@ -400,11 +396,9 @@ export function vitestShimSource(runId: string): string {
     `export const test = wrap('test', false)\n` +
     `export const expect = (...args) => cur().expect(...args)\n` +
     `export const vi = new Proxy({}, { get: (_t, prop) => cur().vi[prop] })\n` +
-    `export const __replay = () => {\n` +
-    `  for (const [name, args] of recorded.slice()) {\n` +
-    `    depth += 1\n` +
-    `    try { cur()[name](...args) } finally { depth -= 1 }\n` +
-    `  }\n` +
+    `export const __finishImport = () => {\n` +
+    `  if (recording) { recording = false; return }\n` +
+    `  for (const [name, args] of recorded) cur()[name](...args)\n` +
     `}\n` +
     `export default { describe, it, test, expect, vi }\n`
   )
