@@ -15,7 +15,8 @@ const phases = [
   ['grant-revoked', 'agent'],
 ]
 
-async function observe(origin, token, root, id, rpc, allowed) {
+export async function observe(origin, token, root, id, rpc, allowed) {
+  if (!loopback(origin)) throw Error('Invalid listener')
   const direct = origin + root + 'saved/' + id
   const response = await fetch(rpc ? origin + root + 'rpc' : direct, {
     method: rpc ? 'POST' : 'GET',
@@ -38,6 +39,11 @@ async function observe(origin, token, root, id, rpc, allowed) {
   }
 }
 
+export function loopback(origin) {
+  return typeof origin === 'string' && /^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(origin) &&
+    new URL(origin).origin === origin
+}
+
 // The operator supplies only a listener and the current scoped session.
 // Keep phase order, credential continuity and expected observations here.
 export async function verify(inputs, acknowledge) {
@@ -46,8 +52,7 @@ export async function verify(inputs, acknowledge) {
   let index = 0
   for await (const input of inputs) {
     const [phase, identity, visible] = phases[index] ?? []
-    if (!phase || typeof input?.origin !== 'string' || !/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(input.origin) ||
-        new URL(input.origin).origin !== input.origin || typeof input.token !== 'string' || !input.token ||
+    if (!phase || !loopback(input?.origin) || typeof input.token !== 'string' || !input.token ||
         Object.keys(input).length !== 2) throw Error('Invalid observation input')
     origin ??= input.origin
     if (origin !== input.origin) throw Error('Listener changed')
