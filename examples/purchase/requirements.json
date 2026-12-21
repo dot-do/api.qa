@@ -1,0 +1,12 @@
+{
+  "id": "order-identity@1",
+  "definition": "2168ec53cbb04e1a759f514af069359da1c649800a7f4f47bbc42fe6219649ca",
+  "plan": "574fea0c2d3387c9e94135bbe61197f1ebce412c91446bac629d0ed02cb8d1c5",
+  "profile": "purchase-grant@1",
+  "market": "APIs.ax",
+  "release": "access-test-1",
+  "required": [
+    { "provider": "API.ht", "seller": "index-studio", "issuer": "A", "id": "lookup", "revision": 1, "cents": 25, "rights": ["lookup"] },
+    { "provider": "API.Lawyer", "seller": "draft-studio", "issuer": "B", "id": "bundle", "revision": 1, "cents": 75, "rights": ["lookup", "save-matter"] }
+  ]
+}
