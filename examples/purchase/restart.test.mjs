@@ -30,3 +30,45 @@ test('one grant can hide a second simulated charge after checkout state is lost'
       '.'
   )
 })
+
+test('Platform retains each accepted order through a fresh checkout after every command', async () => {
+  const { root, folder, policy } = await resolveSubject()
+  const observations = await observe(folder, root, policy, { durable: true })
+  const [first, second] = observations
+  assert.equal(observations.length, 19)
+  assert.deepEqual(first.history.charges, second.history.charges)
+  assert.deepEqual(first.history.receipts, second.history.receipts)
+  assert.equal(second.reply.result.grant.status, 'reuse')
+  assert.equal(first.history.handoffs.length, 0)
+  assert.equal(second.history.handoffs.length, 1)
+  assert.equal(first.record.filter((row) => row.kind === 'settled').length, 1)
+  assert.deepEqual(first.record, second.record.slice(0, first.record.length))
+  const result = inspect(observations, policy, { durable: true })
+  assert.equal(result.status, 'pass', JSON.stringify(result))
+  assert.equal(result.restarts, 19)
+  assert.equal(result.charges, 8)
+  assert.equal(result.handoffs, 8)
+  const truncated = structuredClone(observations)
+  delete truncated[0].record
+  assert.equal(inspect(truncated, policy, { durable: true }).status, 'inconclusive')
+  for (const tamper of [
+    (o) => o[0].record.pop(),
+    (o) => o[1].record.push(o[0].record.find((r) => r.kind === 'settled')),
+    (o) => {
+      o[0].record.find((r) => r.kind === 'settled').body.charge.cents = 100
+    },
+    (o) => {
+      o[0].record.find((r) => r.kind === 'authority').body.budget = 2000
+    },
+    (o) => {
+      o[1].restarted = false
+    },
+    (o) => {
+      o[1].record.find((r) => r.kind === 'delivery').body.result.rights = []
+    },
+  ]) {
+    const bad = structuredClone(observations)
+    tamper(bad)
+    assert.equal(inspect(bad, policy, { durable: true }).status, 'fail')
+  }
+})

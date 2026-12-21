@@ -21,6 +21,7 @@ function candidate(t) {
     'purchase/purchases.mjs',
     'purchase/Key.lean',
     'purchase/observe.mjs',
+    'purchase/access.mjs',
   ])
     copyFileSync(join(original, path), join(folder, path))
   const spec = JSON.parse(readFileSync(join(original, 'purchase/release.json'), 'utf8'))

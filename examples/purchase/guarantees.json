@@ -1,0 +1,57 @@
+[
+  {
+    "id": "grant-transaction@1",
+    "origin": "implicit@1/Entitlement.grant",
+    "claim": "An authorized, settled request inserts or reuses its grant and replies with the correct key. Denial leaves the ledger unchanged. At most one grant per tenant and payment survives any finite serial history.",
+    "theorem": "verifiedTransaction",
+    "scope": "Executable Lean grant function under the SQL model",
+    "assumptions": ["Trusted authorization and settlement facts", "Initially unique ledger", "Serial SQL with rollback and durable commit", "Faithful I/O"],
+    "excludes": ["Identity provider", "Actual SQL engine", "Worker adapter"],
+    "control": "Return a different key on reuse without changing the ledger.",
+    "observe": "checkout"
+  },
+  {
+    "id": "order-identity@1",
+    "origin": "purchase-grant@1",
+    "claim": "Retrying one purchase reuses its grant. A different purchase inserts its own grant even when the local order numbers agree.",
+    "theorem": "verifiedBinding",
+    "scope": "Executable Lean purchase key and two grant transactions",
+    "assumptions": ["Independent tenant, issuer A or B and local order ID", "Empty ledger", "Two authorized settled requests, first reply lost, second completes"],
+    "excludes": ["Issuer authentication", "Order assignment", "Settlement"],
+    "control": "Drop the issuer and relay order O1 from a second seller.",
+    "observe": "checkout"
+  },
+  {
+    "id": "settlement-recovery@1",
+    "origin": "purchase-restart@1",
+    "claim": "At most one debit per purchase and the original receipt survive any finite serial history. An active retry recovers the paid receipt even if new spend is ineligible.",
+    "theorem": "verifiedRecovery",
+    "scope": "Exact settlement decision table in a serial model plus a two-request composition with the Lean grant",
+    "assumptions": ["Initially consistent book", "Stable purchase, identical terms and input", "Trusted authority and spend eligibility at commit", "Receipt and simulated debit persist atomically"],
+    "excludes": ["JavaScript computation of the inputs", "SQL host", "External payment provider"],
+    "control": "Change the active, paid, eligible decision to charge a second time.",
+    "observe": "checkout"
+  },
+  {
+    "id": "access-handoff@1",
+    "origin": "purchase-restart@1",
+    "claim": "The buyer receives the purchased rights once and checkout preserves charges, releases and grants across restarts.",
+    "theorem": null,
+    "scope": "Observed Test checkout history",
+    "assumptions": ["Pinned offers", "Fresh checkout per command", "Independent read of the Test database"],
+    "excludes": ["Universal host correctness", "Delivery of the underlying service"],
+    "control": "Restart checkout with only the grant ledger intact and charge on the second channel.",
+    "observe": "checkout"
+  },
+  {
+    "id": "buyer-result@1",
+    "origin": "purchase-restart@1",
+    "claim": "The Test buyer gets the expected result and can recover it after a lost reply. A new order is still a separate purchase.",
+    "theorem": null,
+    "scope": "Separate remote Test probe with independent expectations per Product",
+    "assumptions": ["Isolated private Test authority", "Synthetic inputs", "Trusted audit adapter", "Exact source revision"],
+    "excludes": ["Real supplier data or rights", "Professional review", "Deployment attestation", "Live payment"],
+    "control": "Keep payment and the returned draft intact but omit the saved matter.",
+    "observe": "cloudTest"
+  }
+]

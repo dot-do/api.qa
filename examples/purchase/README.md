@@ -5,10 +5,12 @@ Both use `grant(payment): Entitlement`. A buyer retries through APIs.ax after
 the grant commits but the reply is lost. A later purchase should still get
 its own grant, even when two issuers both assign order number O1.
 
-**The grant proof carries over. Checkout recovery has a limit.** A clean
-checkout process can record a second simulated charge while returning the
-correct grant. The [restart test](restart.test.mjs) passes only if the
-verifier catches that failure.
+**A fresh checkout can recover the original receipt.** In the restart trial,
+eight purchases produced eight simulated charges, grants and access handoffs
+across 19 process restarts. The [memory control](restart.test.mjs) retains
+only the grant ledger and demonstrates how one correct grant can hide a
+second charge. A [separate Cloudflare Test](cloud/README.md) observes the
+actual lookup and saved matter using synthetic records.
 
 ## What the second Offer cost
 
@@ -31,19 +33,21 @@ one obligation. It says nothing about the cost of verifying an unseen Product.
 ## Run it
 
 Use Node 22.23.3, npm, pnpm 9 and Lean 4.24.0. Start at the api.qa root.
-Use reviewed checkouts of [Startup Builder `4ebb07b`](https://github.com/StartupsStudio/sb/tree/4ebb07be92ffde25868235eac80d8823e7d405ae/spec/examples/first-five/purchase)
+Use reviewed checkouts of [Startup Builder `d7a52e1`](https://github.com/StartupsStudio/sb/tree/d7a52e1080dbede4d1c5a36b1ddb5f4d9f0c2a30/spec/examples/first-five/purchase),
+[Platform `8478f5b`](https://github.com/dot-do/platform/tree/8478f5b4ad17a9aa4c362d813ff68ed76e74987b/spec/examples/settlement)
 and [primitives `f8a270a`](https://github.com/dot-org-ai/primitives.org.ai/tree/f8a270a64050c8a5b9f4a5fb6131df7febe6e70e/verification/implicit)
-as siblings. For a different layout, set `SB` and `PRIMITIVES` to absolute
+as siblings. For a different layout, set `SB`, `PLATFORM` and `PRIMITIVES` to absolute
 paths. Set `LEAN` to the absolute path to the executable if needed.
 
 ```sh
 export SB="${SB:-$(cd ../sb && pwd)}"
+export PLATFORM="${PLATFORM:-$(cd ../platform && pwd)}"
 export PRIMITIVES="${PRIMITIVES:-$(cd ../primitives.org.ai && pwd)}"
 (cd "$PRIMITIVES" && pnpm install --frozen-lockfile && pnpm --filter @graphdl/core build)
 npm ci
 npm run build
-node examples/purchase/check.mjs --expand
-node examples/purchase/check.mjs
+node examples/purchase/check.mjs --restart --expand
+node examples/purchase/check.mjs --restart
 node --test examples/purchase/*.test.mjs examples/order-retry/*.test.mjs
 ```
 
@@ -53,6 +57,28 @@ keeps the source compact. Setting `grantKey` to `order` explicitly changes
 the origin and definition digest even though the effective key stays the
 same. Removing the field restores inheritance. This profile supplies the
 purchase rule separately from the Digital Specs grant plan.
+
+## Read the guarantee catalog
+
+The [catalog](guarantees.json) gives each claim an origin, scope, assumptions,
+exclusions and a failing example. The verifier owns the obligations. The
+Builder definition cannot remove one. The resolved grant names its inherited
+rules. Purchase identity comes from the purchase profile. Selecting the
+restart trial adds settlement and delivery requirements. A grant declaration
+alone never promises to charge or fulfill an order.
+
+| Guarantee | Formal check | Observation |
+| --- | --- | --- |
+| `grant-transaction@1` | `verifiedTransaction` checks the executable Lean grant and replies under the SQL model | Node transaction and ledger |
+| `order-identity@1` | `verifiedBinding` checks the actual Lean key for a lost reply and a second request | Direct and relayed orders |
+| `settlement-recovery@1` | `verifiedRecovery` checks the eight runtime decisions and a serial model | Independent journal read after every restart |
+| `access-handoff@1` | Open | Rights and release of each hold |
+| `buyer-result@1` | Open | Separate [private remote probe](cloud/README.md) |
+
+The first four rows share one checkout trace. Missing evidence withholds
+trace conformance for all four. A proved theorem stays proved. The local
+receipt leaves the fifth row unobserved. The remote controller can add a
+fresh observation while retaining the local formal results.
 
 ## Check a proposed change
 
@@ -77,21 +103,23 @@ mapping alone. The adapter accepts only `order`.
 
 ```sh
 receipt=$(mktemp)
-node examples/purchase/check.mjs --json > "$receipt"
-node examples/purchase/check.mjs --replay "$receipt"
-node examples/purchase/check.mjs --challenge | "${LEAN:-lean}" --stdin -DwarningAsError=true
+node examples/purchase/check.mjs --restart --json > "$receipt"
+node examples/purchase/check.mjs --restart --replay "$receipt"
+node examples/purchase/check.mjs --restart --challenge | "${LEAN:-lean}" --stdin -DwarningAsError=true
 node --test examples/purchase/restart.test.mjs
 ```
 
 The [receipt](report.mjs) binds the release, buyer requirements, resolved
 contract, plan, checkout, grant program, verifier and Node/SQLite versions.
-Replay checks the subject, reruns Lean and grades the recorded observations
+Restart also binds the catalog, settlement source, policy table and reviewed
+remote source digest. Replay resolves the contract again, rechecks Lean and
+grades the recorded observations
 without invoking checkout. It ignores the saved verdict. A missing charge
 history makes checkout inconclusive while the theorem stays proved. A
 duplicate charge fails. A changed subject requires a new run.
 
-The default check exits 0 for a proved binding and all scheduled Test
-observations passing. A refutation, failed observation or invalid input exits
+The default uses memory checkout. `--restart` uses the Platform owner.
+Exit 0 requires the selected proofs and checkout schedule to pass. A refutation, failed observation or invalid input exits
 1. Inconclusive evidence or an unavailable Lean checker exits 2. Expansion
 and challenge export only print artifacts. These unsigned observations are
 locally reproducible and can be fabricated by a party controlling the host.
@@ -113,20 +141,32 @@ Child processes share local filesystem access.
   requests its history separately and reopens the shared grant database
   read-only after each command. [The judge](judge.mjs) checks the accepted
   quote, grant reference, receipt, reservation release, simulated charge,
-  actual grant rows and access handoff. The checkout supplies its own history.
-- **Open.** No proof covers the JavaScript host, serialization, the database
-  engine, authority or actual payment. No Product lookup, matter storage or
-  deployed release was observed. The release stays unverified.
+  actual grant rows and access handoff. In restart mode the observer also
+  reads the complete settlement journal from a separate read-only connection
+  and compares it with every prefix of the expected history.
+- **Open.** No proof covers the JavaScript host, serialization, database
+  engine, authority issuer, external payments or business results. The private
+  Test observations are unsigned. The release stays unverified.
 
-## Next acceptance check
+## Settlement and recovery
 
-Keep the grant ledger, discard checkout and relay the same accepted order.
-Today the old checkout records a direct charge and a fresh checkout records a
-marketplace charge. The grant returns `reuse` and only one row remains.
-The judge rejects the rewritten order history at `lookup/retry`.
+[The settlement challenge](settlement.mjs) restricts the Platform table to
+eight cells and three decision labels. Lean compares it with an independent
+[specification](Settlement.lean). Starting with a consistent book and any
+finite serial history, each purchase has zero or one debit. A paid receipt
+is preserved. A normal authorized retry recovers that original receipt even
+when a new charge would be ineligible. Withdrawing authority denies use.
+An interruption before commit leaves the book unchanged. The two-request
+theorem also checks grant status and counts under the order assumptions.
 
-Platform needs to recover the original accepted terms, authority, settlement
-and receipt by purchase reference. Check that a retry across a restart
-returns the original receipt without a second charge. Verify a distinct new
-purchase can still commit. Separately observe each promised Product result
-in an isolated Cloudflare environment.
+The model treats a receipt as an opaque value representing all accepted
+terms. Correct purchase identification, equal terms, the authority and
+eligibility inputs, and atomic persistence of the simulated debit with the
+receipt remain assumptions. The [policy checks](settlement.test.mjs) include
+four changed tables. Each has a checked refutation with the mismatched cell.
+The model allows an interruption between payment and delivery. Recovery
+requires another authorized attempt.
+
+The next production question is how an independent observer reconciles
+a provider debit with the receipt if a process stops between the provider
+response and its local write. This Test keeps both in one database event.

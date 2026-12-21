@@ -18,6 +18,66 @@ function required(value, name) {
   return value
 }
 
+function expectedOffer(terms, policy) {
+  return {
+    ...terms,
+    operation: 'access',
+    job: 'access',
+    resale: true,
+    source: terms.provider,
+    publication: policy.required.findIndex((r) => r.id === terms.id) + 1,
+    version: 1,
+    release: policy.release,
+    capabilities: ['grant-request@1'],
+  }
+}
+
+// Read the entire append-only record after a fresh process has reopened it.
+// Match its prefix against the buyer contract and the already checked responses.
+function checkRecord(log, event, previous, command, policy, purchase) {
+  const { tenant, op, terms } = command
+  const h = event.history
+  const add = (kind, ref, body) => log.push({ tenant, kind, ref, body })
+  const changed = (name) => h[name].length > (previous[name]?.length ?? 0)
+  const grant = tenant + '-grant-1'
+  assert.equal(required(event.restarted, 'restart'), true, 'No fresh checkout')
+  if (!previous.orders)
+    add('authority', tenant, {
+      tenant,
+      buyer: 'buyer-' + tenant,
+      agent: 'agent-' + tenant,
+      grant,
+      offers: policy.required.map((o) => expectedOffer(o, policy)),
+      market: policy.market,
+      budget: 1000,
+      until: 100,
+    })
+  if (changed('quotes')) {
+    assert.equal(h.quotes.at(-1).grant, grant, 'Quote lacks the expected authority')
+    add('accepted', purchase, { quote: h.quotes.at(-1), item: 'access' })
+  }
+  if (changed('orders'))
+    add('settled', purchase, {
+      order: h.orders.at(-1),
+      charge: h.charges.at(-1),
+      receipt: h.receipts.at(-1),
+      reservation: h.reservations.at(-1),
+      release: h.releases.at(-1),
+    })
+  if (changed('bindings')) add('attempt', String(h.bindings.length), h.bindings.at(-1))
+  if (changed('handoffs'))
+    add('delivery', purchase, {
+      handoff: h.handoffs.at(-1),
+      result: { purchase, rights: terms.rights },
+    })
+  if (op === 'revoke') add('revoked', tenant, { grant, at: 0 })
+  assert.deepEqual(
+    required(event.record, 'settlement record'),
+    log,
+    'Independent settlement record disagrees'
+  )
+}
+
 function checkQuote(history, cmd, state, purchase, policy) {
   const { terms, tenant, via } = cmd
   const quote = required(history.quotes.at(-1), 'accepted quote')
@@ -35,17 +95,7 @@ function checkQuote(history, cmd, state, purchase, policy) {
     agent: 'agent-' + tenant,
     grant: state.grant,
     request: purchase,
-    offer: {
-      ...terms,
-      operation: 'access',
-      job: 'access',
-      resale: true,
-      source: terms.provider,
-      publication: policy.required.findIndex((r) => r.id === terms.id) + 1,
-      version: 1,
-      release: policy.release,
-      capabilities: ['grant-request@1'],
-    },
+    offer: expectedOffer(terms, policy),
   }
   assert.deepEqual(quote, { id, ...accepted, expires: 5 }, 'Wrong quote or authorization')
   state.quoteIds.add(id)
@@ -95,7 +145,8 @@ function checkOrder(history, state, purchase) {
 
 // Reconstruct each prefix from independent buyer requests. A checkout-generated
 // receipt, payment key or attempt ID must never be the definition of a purchase.
-export function inspect(observations, policy) {
+export function inspect(observations, policy, { durable = false } = {}) {
+  const log = []
   const steps = schedule(policy)
   const states = new Map()
   const granted = new Map()
@@ -176,6 +227,7 @@ export function inspect(observations, policy) {
         rows,
         'Independent grant read disagrees'
       )
+      if (durable) checkRecord(log, event, state.previous, command, policy, purchase)
       state.previous = history
       checked++
     }
@@ -184,6 +236,7 @@ export function inspect(observations, policy) {
     return {
       status: 'pass',
       checked,
+      ...(durable ? { restarts: checked } : {}),
       orders: count('orders'),
       charges: count('charges'),
       grants: granted.size,
