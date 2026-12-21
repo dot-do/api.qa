@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { isDeepStrictEqual } from 'node:util'
 import { join } from 'node:path'
@@ -5,6 +6,9 @@ import { canonicalJson, sha256Hex } from '../../dist/src/digest.js'
 import pins from './pins.json' with { type: 'json' }
 
 export { pins }
+export function grantTable(root) {
+  return JSON.parse(readFileSync(join(root, 'verification/implicit/grant-table.json'), 'utf8'))
+}
 
 async function matches(value, expected) {
   const text = canonicalJson(value)

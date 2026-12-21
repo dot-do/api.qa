@@ -1,27 +1,31 @@
 # What did we verify?
 
-This local example checks the [implicit GraphDL definitions and their compiled
-Digital Specs](https://github.com/dot-org-ai/primitives.org.ai/tree/7086e8ee2f3387a63ae01f2433b36482a7204503/verification/implicit).
-The result names a property, a subject and the evidence for that claim.
+This example starts with [three implicit GraphDL definitions](https://github.com/dot-org-ai/primitives.org.ai/tree/f8a270a64050c8a5b9f4a5fb6131df7febe6e70e/verification/implicit).
+Digital Specs compiles their obligations. api.qa pins the resolved contracts,
+checks the implementations locally and asks Lean to check two distinct claims.
 
-| Question | Result for the example | Scope |
+| Question | Result for these revisions | Scope |
 | --- | --- | --- |
-| Does the grant model satisfy its contract? | **Proved** in Lean 4.24.0 | Every finite sequence of atomic requests from any safe starting ledger. |
-| Do the implementations match the pinned observations? | **49 of 49 passed** | 8 email, 11 enrichment and 30 grant probes, including real SQLite reads. |
-| Does every execution of this implementation refine the model? | **Unproved** | The JavaScript interpreter, SQLite and concurrency assumptions still need a refinement argument. |
-| Is a deployed release running that implementation? | **Unobserved** | Local synthetic inputs, no remote service, no signed attestation. |
+| Does the grant model satisfy its contract? | **Proved** | Every finite sequence of atomic requests from any safe ledger. |
+| Does the selected Lean transaction implement that model? | **Proved with `--transaction`** | Command order, arguments, effects, exit codes and JSON results under the [specified SQL semantics](./Transaction.lean). |
+| Do the implementations match the pinned observations? | **49 of 49 passed per run** | 8 email, 11 enrichment and 30 grant checks, including independent SQLite reads. |
+| Does the whole host implement the model? | **Unproved** | JSON transport, Lean I/O, the Node bridge and the actual database remain outside the proof. |
+| Is a deployed release running this implementation? | **Unobserved** | Local synthetic inputs and an unsigned receipt. |
+
+The default runs the original Node grant implementation. `--transaction` uses the
+[reviewed Lean program](https://github.com/dot-org-ai/primitives.org.ai/blob/f8a270a64050c8a5b9f4a5fb6131df7febe6e70e/verification/implicit/transaction/Program.lean)
+for grants. Both paths run the same verification profile. The email and
+enrichment checks supply observations only.
 
 ## Reproduce
 
-Use Node 22.15+ with `node:sqlite`, pnpm 9, npm and
-[Lean 4.24.0](https://github.com/leanprover/lean4/releases/tag/v4.24.0).
-Set `LEAN` to the executable path if `lean` on your PATH is a different version.
-Use a reviewed checkout of the candidate. This example executes its local
-JavaScript in child processes. They share the user's filesystem access.
+Use Node 22.16+ with [SQLite transaction state](https://nodejs.org/api/sqlite.html#databaseistransaction),
+pnpm 9, npm and [Lean 4.24.0](https://github.com/leanprover/lean4/releases/tag/v4.24.0).
+Set `LEAN` to the absolute path of that executable if needed. Use a reviewed
+checkout of the candidate. Child processes share the user's filesystem access.
 
-Start in the api.qa repository with the primitives checkout as a sibling.
-Set `PRIMITIVES` to its absolute path for a different layout. A fresh checkout
-should use primitives commit `7086e8ee2f3387a63ae01f2433b36482a7204503`.
+Start in api.qa with primitives commit `f8a270a64050c8a5b9f4a5fb6131df7febe6e70e`
+as a sibling. Set `PRIMITIVES` to its absolute path for a different layout.
 
 ```sh
 export PRIMITIVES="${PRIMITIVES:-$(cd ../primitives.org.ai && pwd)}"
@@ -30,24 +34,26 @@ npm ci
 npm run build
 node --test examples/implicit/*.test.mjs
 node examples/implicit/check.mjs
+node examples/implicit/check.mjs --transaction
 ```
 
-Keep the report outside the checked program directories. Replay reads the
-local program bytes, checks the subject, recomputes the grades and runs Lean
-again without executing any candidate requests. To check the generated proof
-separately, pass it directly to Lean.
+Keep the receipt outside the checked program directories. Replay checks the
+local bytes and selected runtime, recomputes the grades and reruns Lean.
+It sends no requests. To check the generated theorem independently, pass the
+challenge directly to Lean. Omit `--transaction` throughout for the Node run
+and the abstract model alone.
 
 ```sh
 receipt=$(mktemp)
-node examples/implicit/check.mjs --json > "$receipt"
-node examples/implicit/check.mjs --replay "$receipt"
-node examples/implicit/check.mjs --challenge | "${LEAN:-lean}" --stdin -DwarningAsError=true
+node examples/implicit/check.mjs --transaction --json > "$receipt"
+node examples/implicit/check.mjs --transaction --replay "$receipt"
+node examples/implicit/check.mjs --transaction --challenge | "${LEAN:-lean}" --stdin -DwarningAsError=true
 ```
 
-Exit 0 means the selected model and all scheduled local checks passed. Exit 1
-means a failed check, a refutation or invalid input. Exit 2 means an
+Exit 0 requires the selected proofs and all scheduled local checks to pass.
+Exit 1 means a failed check, refutation or invalid input. Exit 2 means an
 inconclusive result, including unavailable proof tooling or missing evidence.
-An implementation proof and a deployment observation are outside this gate.
+Neither exit 0 nor a saved verdict establishes a whole-system or deployment claim.
 
 ## How the evidence connects
 
@@ -75,7 +81,7 @@ An implementation proof and a deployment observation are outside this gate.
    A missing or truncated observation cannot pass. These digests detect drift.
    Anyone able to replace the entire local receipt can fabricate observations.
 
-## What the theorem says
+## What the model proves
 
 The implementation reads an eight-row table indexed by permission for the
 tenant, settlement and prior grant. [The proof driver](./proof.mjs) accepts
@@ -100,8 +106,54 @@ and prior state. These are finite observations. In one negative control, a
 changed application reports a reuse as an insert. The same table still
 passes Lean while api.qa fails the reply.
 
-To claim formal verification for the running implementation, establish a
-checked correspondence from its input decoding, transaction, failure paths
-and returned receipts to the model, including the assumed serialization and
-authority boundary. Bind that result to the build and independently identify
-the deployed release before making a deployment claim.
+## What the transaction proves
+
+The [transaction checker](./transaction.mjs) pins the exact executable Lean
+source and checks the launcher, ledger setup and Node bridge before a run or
+replay. It constructs the decision table from the same eight validated choices
+as the model check. Exporting a challenge only needs the program and table.
+The verifier supplies [its own expectations](./Transaction.lean) for the
+permitted SQL commands and their meaning.
+
+`verifiedTransaction : TransactionRefines` applies to the `GrantProgram.grant`
+function used by the running Lean path. For any well-formed request and each
+of three outcomes, it proves agreement with the reference ledger and result.
+
+| Outcome | Durable effect | Result |
+| --- | --- | --- |
+| Normal | Apply the policy once | Exact JSON value for deny, insert or reuse, with the key on success. |
+| Stop before commit | Keep the original state | Exit 75 without a reply. |
+| Lose the reply after commit | Apply the policy once | Exit 76 without a reply. |
+
+Induction extends the result to arbitrary finite serial histories, including
+retries. A ledger starting with at most one grant per tenant and payment
+preserves that property. The proof checker requires precisely `propext`,
+`Classical.choice` and `Quot.sound` for this theorem. The receipt records the
+source and challenge digests, theorem, checker, axioms, scope and assumptions.
+
+A [negative control](./transaction.test.mjs) changes only the receipt on reuse.
+The SQL and decision table stay correct. Lean then checks a
+[counterexample](./RetryCounterexample.lean) to `TransactionRefines` for an
+already granted payment. An unauthorized change to the program or the host
+also fails the source check before execution.
+
+## What remains open
+
+The proof starts at a well-formed Lean JSON value with supplied authority
+and settlement facts. It ends at a command program interpreted under the
+specified SQL semantics. Using it for a service requires separate evidence.
+
+- The toolchain, JSON transport, Lean I/O loop and
+  [SQLite bridge](https://github.com/dot-org-ai/primitives.org.ai/blob/f8a270a64050c8a5b9f4a5fb6131df7febe6e70e/verification/implicit/transaction/host.mjs)
+  must faithfully execute commands, bind keys, report reads and deliver replies.
+- Concurrent database operations must admit a serial order with the assumed
+  reads, atomic commit, rollback and durability. Compare command and database
+  traces under competing writers, statement failures and interrupted commits.
+  The current process-exit tests cover selected cases. They cannot establish
+  arbitrary storage behavior, power-loss recovery or eventual delivery.
+- Verify identity and settlement at their sources. Tie the checked inputs and
+  runtime to a build and independently identify the deployed release before
+  making a deployment claim.
+
+For these reasons `implementationProof` stays `unproved` and `deployment`
+stays `unobserved`, even when `grantTransaction.status` is `proved`.

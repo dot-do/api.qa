@@ -16,17 +16,18 @@ function ledger(file) {
   }
 }
 
-function request(root, db, profiles, { variant, ...request }) {
+function request(root, db, profiles, { variant, ...request }, runtime) {
   const { source, revision } = profiles[variant].contract
+  const runLean = runtime === 'transaction' && request.op === 'Entitlement.grant'
   return new Promise((resolve, reject) => {
     const child = execFile(
       process.execPath,
-      ['run.mjs', db],
+      ['run.mjs', db, ...(runLean ? ['--transaction'] : [])],
       {
-        env: {},
+        env: runLean ? { LEAN: process.env.LEAN ?? 'lean', PATH: process.env.PATH } : {},
         cwd: join(root, 'verification/implicit'),
         encoding: 'utf8',
-        timeout: 10000,
+        timeout: runLean ? 20000 : 10000,
       },
       (error, stdout) => {
         if (!error) return resolve(stdout)
@@ -40,24 +41,24 @@ function request(root, db, profiles, { variant, ...request }) {
   }).then(JSON.parse)
 }
 
-async function execute(root, db, profiles, { writers, readLedger, transition, ...body }) {
+async function execute(root, db, profiles, { writers, readLedger, transition, ...body }, runtime) {
   if (readLedger) return ledger(db)
   if (transition) {
     const before = ledger(db)
-    const reply = await request(root, db, profiles, body)
+    const reply = await request(root, db, profiles, body, runtime)
     return { before, reply, after: ledger(db) }
   }
-  if (!writers) return request(root, db, profiles, body)
+  if (!writers) return request(root, db, profiles, body, runtime)
   // Start all deliveries before awaiting the first reply. Drain every writer
   // before reading the ledger or removing the database, even on failure.
   const results = await Promise.allSettled(
-    Array.from({ length: writers }, () => request(root, db, profiles, body))
+    Array.from({ length: writers }, () => request(root, db, profiles, body, runtime))
   )
   for (const result of results) if (result.status === 'rejected') throw result.reason
   return results.map((r) => r.value).sort((a, b) => a.result.status.localeCompare(b.result.status))
 }
 
-export async function observe(root, profiles) {
+export async function observe(root, profiles, runtime = 'node') {
   const dir = mkdtempSync(join(tmpdir(), 'apiqa-implicit-'))
   try {
     return await verifyPinnedSpec(target, profile, {
@@ -72,7 +73,8 @@ export async function observe(root, profiles) {
           root,
           join(dir, 'grants.sqlite'),
           profiles,
-          JSON.parse(init.body)
+          JSON.parse(init.body),
+          runtime
         )
         return new Response(canonicalJson({ observation }), {
           headers: { 'content-type': 'application/json' },

@@ -5,10 +5,11 @@ import { isDeepStrictEqual } from 'node:util'
 import { canonicalJson, sha256Hex } from '../../dist/src/digest.js'
 import { judgeExpect } from '../../dist/src/expect.js'
 import { claims, validateCoverage } from './coverage.mjs'
-import { pins, verifyDefinitions } from './definitions.mjs'
+import { grantTable, pins, verifyDefinitions } from './definitions.mjs'
 import { observe } from './observe.mjs'
 import { expectedDigest, profile, target } from './profile.mjs'
 import { proveGrant } from './proof.mjs'
+import { reviewedSource, checkTransactionHost, proveTransaction } from './transaction.mjs'
 
 const verifier = fileURLToPath(new URL('../../', import.meta.url))
 
@@ -26,13 +27,15 @@ async function program(root, dirs, lock) {
   return sha256Hex(canonicalJson(files))
 }
 
-export function grantTable(root) {
-  return JSON.parse(readFileSync(join(root, 'verification/implicit/grant-table.json'), 'utf8'))
-}
+export { grantTable }
 
-export async function subject(root) {
+export async function subject(root, grantRuntime = 'node') {
+  if (!['node', 'transaction'].includes(grantRuntime)) throw Error('Unknown grant runtime')
+  if (grantRuntime === 'transaction') await checkTransactionHost(root)
   if ((await sha256Hex(profile)) !== expectedDigest) throw Error('Unreviewed profile')
   return {
+    grantRuntime,
+    ...(grantRuntime === 'transaction' ? { transactionSource: reviewedSource } : {}),
     contracts: structuredClone(pins),
     profile: expectedDigest,
     candidate: await program(
@@ -46,17 +49,17 @@ export async function subject(root) {
   }
 }
 
-async function requireSubject(root, pin) {
-  if (!isDeepStrictEqual(await subject(root), pin))
+async function requireSubject(root, pin, runtime) {
+  if (!isDeepStrictEqual(await subject(root, runtime), pin))
     throw Error('Review the changed subject before replay')
 }
 
-export async function capture(root, pin) {
-  await requireSubject(root, pin)
+export async function capture(root, pin, runtime = 'node') {
+  await requireSubject(root, pin, runtime)
   const profiles = await verifyDefinitions(root)
   for (const definition of Object.values(profiles)) validateCoverage(definition)
-  const report = await observe(root, profiles)
-  await requireSubject(root, pin)
+  const report = await observe(root, profiles, runtime)
+  await requireSubject(root, pin, runtime)
   return {
     subject: pin,
     observations: report.evidence.items.filter((ev) => ev.role.startsWith('pinned:')),
@@ -109,12 +112,13 @@ function judge(observations) {
   return { implementation, claims: claims.map((c) => ({ ...c, probeStatus: status(c.probes) })) }
 }
 
-export async function replay(root, { subject: pin, observations }) {
-  await requireSubject(root, pin)
+export async function replay(root, { subject: pin, observations }, runtime = 'node') {
+  await requireSubject(root, pin, runtime)
   const graded = judge(observations)
   const grantModel = await proveGrant(grantTable(root))
   return {
     grantModel,
+    ...(runtime === 'transaction' ? { grantTransaction: await proveTransaction(root) } : {}),
     ...graded,
     implementationProof: 'unproved',
     deployment: 'unobserved',
