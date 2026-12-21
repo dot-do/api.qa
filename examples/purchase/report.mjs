@@ -10,7 +10,7 @@ import { observe } from './observe.mjs'
 import { proveBinding } from './proof.mjs'
 import { proveRecovery } from './settlement.mjs'
 import { proveTransaction } from '../implicit/transaction.mjs'
-import { revision as cloudTest } from './cloud/revision.mjs'
+import { revision as cloudTest, observer as cloudObserver } from './cloud/revision.mjs'
 import catalog from './guarantees.json' with { type: 'json' }
 import requirements from './requirements.json' with { type: 'json' }
 
@@ -100,6 +100,7 @@ export async function resolveSubject({
           policyTable: await hash(table),
           guarantees: catalogRevision,
           cloudTest,
+          cloudObserver,
         }
       : { mode: 'memory' }),
     binding: grantKey,
@@ -165,6 +166,7 @@ export async function expand(options) {
           guarantees: {
             revision: subject.guarantees,
             cloudTest: subject.cloudTest,
+            cloudObserver: subject.cloudObserver,
             entries: ctx.guarantees,
           },
         }

@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { isDeepStrictEqual as same, parseArgs } from 'node:util'
 import { replay } from '../report.mjs'
-import { revision } from './revision.mjs'
+import { revision, observer } from './revision.mjs'
 
 async function control(path, code, expectation) {
   try {
@@ -36,6 +36,7 @@ if (values.checkout !== undefined) {
   const local = await replay(receipt, { durable: true })
   if (
     receipt.subject.cloudTest !== revision ||
+    receipt.subject.cloudObserver !== observer ||
     local.checkout.status !== 'pass' ||
     local.guarantees.some((g) => g.theorem !== null && g.formal !== 'proved')
   )
@@ -59,6 +60,22 @@ const omissionDetected = await control('omit-matter', 422, {
   phase: 'fulfillment-1',
   checks: 47,
   restarts: 4,
+})
+const isolation = await control('access', 200, {
+  status: 'pass',
+  revision,
+  observer,
+  checks: 23,
+  restarts: 2,
+  phase: 'complete',
+})
+const leakDetected = await control('leak-matter', 422, {
+  status: 'fail',
+  revision,
+  observer,
+  checks: 7,
+  restarts: 1,
+  phase: 'cross-order',
 })
 const totals = { baseline: 0, expanded: 0 }
 for (const mode of ['baseline', 'expanded']) {
@@ -84,7 +101,8 @@ if (purchase) {
   // This remote run contributes only new observations. Preserve every
   // formal status and leave the release decision and attestation open.
   const result = purchase.guarantees.find((g) => g.id === 'buyer-result@1')
-  result.observation = fulfillment && omissionDetected ? 'pass' : 'inconclusive'
+  result.observation =
+    fulfillment && omissionDetected && isolation && leakDetected ? 'pass' : 'inconclusive'
 }
 console.log(
   JSON.stringify({
@@ -94,6 +112,9 @@ console.log(
     ended: new Date().toISOString(),
     fulfillment,
     omissionDetected,
+    observer,
+    isolation,
+    leakDetected,
     attempted: 10,
     baselineUnsupported: totals.baseline,
     expandedPassed: totals.expanded,

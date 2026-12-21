@@ -17,6 +17,9 @@ test('the pinned catalog exposes a source, limits and a failure for each require
   assert.match(subject.guarantees, /^[a-f0-9]{64}$/)
   assert.equal(view.guarantees.revision, subject.guarantees)
   assert.equal(view.guarantees.cloudTest, subject.cloudTest)
+  assert.match(subject.cloudObserver, /^[a-f0-9]{64}$/)
+  assert.equal(view.guarantees.cloudObserver, subject.cloudObserver)
+  assert.notEqual(subject.cloudObserver, subject.cloudTest)
   assert.deepEqual(
     view.guarantees.entries.map((e) => e.id),
     ids

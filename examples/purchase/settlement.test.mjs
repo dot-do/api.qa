@@ -69,7 +69,14 @@ test('restart receipts cannot reuse a memory run or substitute a settlement poli
     withheld.guarantees.map((g) => g.observation),
     ['inconclusive', 'inconclusive', 'inconclusive', 'inconclusive', 'unobserved']
   )
-  for (const field of ['guarantees', 'cloudTest', 'definition', 'policyTable', 'contract']) {
+  for (const field of [
+    'guarantees',
+    'cloudTest',
+    'cloudObserver',
+    'definition',
+    'policyTable',
+    'contract',
+  ]) {
     const changed = structuredClone(run)
     changed.subject[field] = 'stale'
     await assert.rejects(replay(changed, settings), /subject/)

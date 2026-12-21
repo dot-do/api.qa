@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
-import { revision as reviewed } from './revision.mjs'
+import { revision as reviewed, observer } from './revision.mjs'
 import { resolveSubject } from '../report.mjs'
 
 const name = process.argv[2]
@@ -46,6 +46,10 @@ for (const file of ['programs.json', 'extensions.mjs'])
 add('probe/cases.mjs', join(folder, 'batch/cases.mjs'))
 const revision = digest.digest('hex')
 if (revision !== reviewed) throw Error('Review the changed Test sources before assembly')
+const extra = readFileSync(join(here, 'isolation.mjs'))
+if (createHash('sha256').update(extra).digest('hex') !== observer)
+  throw Error('Review the changed access observer')
+writeFileSync(join(destination, 'probe/isolation.mjs'), extra)
 const common = {
   main: 'worker.mjs',
   workers_dev: false,
@@ -64,8 +68,10 @@ const owner = {
 const probe = {
   ...common,
   name: name + '-probe',
+  main: 'isolation.mjs',
+  vars: { ...common.vars, OBSERVER: observer },
   services: [{ binding: 'PRIVATE_TEST', service: name }],
 }
 for (const [key, value] of Object.entries({ owner, probe }))
   writeFileSync(join(destination, key, 'wrangler.json'), JSON.stringify(value, null, 2) + '\n')
-console.log(JSON.stringify({ destination, revision, name }))
+console.log(JSON.stringify({ destination, revision, observer, name }))

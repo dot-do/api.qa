@@ -78,7 +78,8 @@ alone never promises to charge or fulfill an order.
 The first four rows share one checkout trace. Missing evidence withholds
 trace conformance for all four. A proved theorem stays proved. The local
 receipt leaves the fifth row unobserved. The remote controller can add a
-fresh observation while retaining the local formal results.
+fresh observation while retaining the local formal results. It checks the
+saved matter against both earlier and later lookup orders.
 
 ## Check a proposed change
 
@@ -111,8 +112,8 @@ node --test examples/purchase/restart.test.mjs
 
 The [receipt](report.mjs) binds the release, buyer requirements, resolved
 contract, plan, checkout, grant program, verifier and Node/SQLite versions.
-Restart also binds the catalog, settlement source, policy table and reviewed
-remote source digest. Replay resolves the contract again, rechecks Lean and
+Restart also binds the catalog, settlement source, policy table and both
+reviewed remote source digests. Replay resolves the contract again, rechecks Lean and
 grades the recorded observations
 without invoking checkout. It ignores the saved verdict. A missing charge
 history makes checkout inconclusive while the theorem stays proved. A
