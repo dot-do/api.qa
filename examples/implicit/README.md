@@ -137,6 +137,21 @@ The SQL and decision table stay correct. Lean then checks a
 already granted payment. An unauthorized change to the program or the host
 also fails the source check before execution.
 
+## What the SQLite test observes
+
+A separate [bridge test](./bridge.test.mjs) records calls at the SQLite
+boundary and checks the ledger through an independent read-only connection.
+It forces a real commit failure with a deferred foreign key. SQLite accepts
+the insert, rejects the commit and keeps the transaction open. The host
+issues a rollback and both the grant and audit tables remain empty. The
+test then exercises both process exits and a retry on the same database.
+Only one committed audit entry remains, and the retry returns `reuse`.
+
+Run `node --test examples/implicit/bridge.test.mjs` to reproduce this trace.
+It is a separate test outside the 49 observations. The formal semantics
+assume successful SQL commands and cover the two specified interruptions.
+A rejected SQL statement is outside the theorem.
+
 ## What remains open
 
 The proof starts at a well-formed Lean JSON value with supplied authority
@@ -147,8 +162,8 @@ specified SQL semantics. Using it for a service requires separate evidence.
   [SQLite bridge](https://github.com/dot-org-ai/primitives.org.ai/blob/f8a270a64050c8a5b9f4a5fb6131df7febe6e70e/verification/implicit/transaction/host.mjs)
   must faithfully execute commands, bind keys, report reads and deliver replies.
 - Concurrent database operations must admit a serial order with the assumed
-  reads, atomic commit, rollback and durability. Compare command and database
-  traces under competing writers, statement failures and interrupted commits.
+  reads, atomic commit, rollback and durability. Check complete histories
+  with competing writers, failed commits and interrupted replies together.
   The current process-exit tests cover selected cases. They cannot establish
   arbitrary storage behavior, power-loss recovery or eventual delivery.
 - Verify identity and settlement at their sources. Tie the checked inputs and
