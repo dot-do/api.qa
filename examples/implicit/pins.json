@@ -1,0 +1,14 @@
+{
+  "base": {
+    "contract": "c7320bcae1ba094c5dc8e7c9554f77de41986f4d957ef3543a1561f77238d7d1",
+    "plan": "52aba1ce6dab74fa65a41185740bf9521799f50ee46ce9b27d29c26f357e45fb"
+  },
+  "weekly": {
+    "contract": "f21d5425c71ec236da66a6530f9eccd8f561db2c1178933370b513108718ef5c",
+    "plan": "5ee710ab7d6c7dac6fa5ac44bd6a5dff633148e6dc9fee30bfc3fb965437c21f"
+  },
+  "index": {
+    "contract": "8c2e80aa438ee80e00661fca093458dabfa1fe7e3c183ebac91bfd4c82b461c2",
+    "plan": "52aba1ce6dab74fa65a41185740bf9521799f50ee46ce9b27d29c26f357e45fb"
+  }
+}
