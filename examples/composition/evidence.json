@@ -1,0 +1,147 @@
+{
+  "scope": "Private Cloudflare Test",
+  "status": "historical",
+  "inputs": {
+    "primitives": "ff5bedb4048f154f615f177c8cde15993c741d11",
+    "builder": "02cbd1b25648f4002493e4f9208ac8e81a53ae12",
+    "apiQaBase": "e4cb5f4720cda55fb8f77c4551cdd5d37a48a4cc",
+    "lean": "4.24.0",
+    "node": "22.23.3",
+    "pnpm": "9.0.0",
+    "wrangler": "4.112.0"
+  },
+  "shared": {
+    "plan": "c5102f89871074d738dcbf47c7e97972dfac3efd8b8d8204519cce625f8deb85",
+    "compiler": "d1cf3f8459f280b122da55dc5b7fba1c3304eb8e43b571e035320f81f84926bd",
+    "proofs": "124a19c191c63553e81e694e7b1642603591d41b0692029dbb4366010b5ebac0",
+    "policy": "3d17006b6bcb423d7c95ac747be858dbc9551e49f9511c4e127100860f504584",
+    "executor": "b00267f18750c338f8decc7adc4efdd99a07208023a9a462e7f979add717184e",
+    "config": "bb632269f39a809a3425f07619645aee721afd74ea5efdccdbdc1d2bbd8ea1ba",
+    "observer": "a086a5fa2ac91a4101c7db22bcd70814d6e2bd9b870451f55e0447d8f243b14f"
+  },
+  "modelChallenge": "42f8de265ce0e5208b642a971565c29454a06c8d66313ce635d959c9315a959f",
+  "releases": [
+    {
+      "manifest": {
+        "name": "npm",
+        "contract": "7c06d0e1ca0001c094c0e0a4ff299b67195a736b06ddf0391cc8d64746c56e0b",
+        "program": "9f3b1d18f9b1b949d176a2bc59c70cc415c57f7672278f1a851907bf827351bc",
+        "challenge": "34bf49cee85248e223ac386e25beea7f8749b7d9cf9b8c5f54a0b997574252c8",
+        "refutations": [
+          "5994b2e5275cd4e504d05eabffe86eb7cbba65a8ce23c8dae27c97f0b7749133",
+          "c856b75d8c31e4422786027f6555f2ef3abd19fe91b90c4e95ac71920d662c36"
+        ],
+        "build": "0abc8fa42e89ec0d6acb756ce1e9302eab1b9d94519022c8cf412f4d63ef2ae3",
+        "version": "c84e40a6-5d85-4af9-9716-211e8c7b1f36",
+        "subject": "9ba840981d569252097ee00160b65f074b596c311d0a0eecd4d2cab9cbc3995f"
+      },
+      "deployment": "3d02ad645078a6c0608d0d9d3baab20811546d3d2a86dbf73bebdacdd4a6a021",
+      "script": "3fdd7cc2d6107d158b345acc800f962498155171a97bfb9c1fb5cb3504519319",
+      "deployed": "2026-12-22T15:06:28.473497Z",
+      "packageMs": 3590,
+      "withObserverMs": 2589,
+      "runs": [
+        {
+          "at": 1797952053576,
+          "expires": 1797955653576,
+          "status": "pass",
+          "phase": "complete",
+          "checks": 47,
+          "counts": [2, 1, 7, 6, 2, 3, 3, 2, 7, 5, 3, 2, 4],
+          "confirmed": 2,
+          "details": 2,
+          "restarts": 1,
+          "races": 1,
+          "commits": 4,
+          "rejected": 3
+        },
+        {
+          "at": 1797952068529,
+          "expires": 1797955668529,
+          "status": "pass",
+          "phase": "complete",
+          "checks": 47,
+          "counts": [2, 1, 7, 6, 2, 3, 3, 2, 7, 5, 3, 2, 4],
+          "confirmed": 2,
+          "details": 2,
+          "restarts": 1,
+          "races": 1,
+          "commits": 4,
+          "rejected": 3
+        }
+      ]
+    },
+    {
+      "manifest": {
+        "name": "gleif",
+        "contract": "e75285bca55feaa49d2afe2df5862b7d42817374d9583b435e4a698cbe42c3a0",
+        "program": "33ae6aa78c851773fbd91c759e6a6d4c4475f8d96246048547c006ddb70bbca1",
+        "challenge": "4f442b415f64a1685b079b16a9cc1570dbea6f70fd8031d9629e21b04d08b8f9",
+        "refutations": [
+          "3d0235ebc8db4722698f5015651462935d51b00edd5d94097d044afb496daf37",
+          "d0a0e9348bcc339dca3f4adecdc5dc0c1c4ffe971ee2901d0af481c0ee6bd419"
+        ],
+        "build": "f6bbc53f1b45b223b200024ad733fe2612effeaec9de7f07046c583d96c3a0ad",
+        "version": "1919482a-7169-448a-aa07-b21500939c6a",
+        "subject": "107ec0ff4550f878692bb039bb96f4974fb641494e67e0bba7abe398c9ac26ca"
+      },
+      "deployment": "6a655fa5b7fc1ba25e9b6200cb49018022e5deeae19c93dfe9c2ce001933d3a0",
+      "script": "ea5bb7ac2c76189b0ccec8636d703de8b0656818122d44228997d5d028d239cf",
+      "deployed": "2026-12-22T15:08:21.646744Z",
+      "packageMs": 2283,
+      "withObserverMs": 2425,
+      "runs": [
+        {
+          "at": 1797952157716,
+          "expires": 1797955757716,
+          "status": "pass",
+          "phase": "complete",
+          "checks": 47,
+          "counts": [2, 1, 7, 6, 2, 3, 3, 2, 7, 5, 3, 2, 4],
+          "confirmed": 5,
+          "details": 2,
+          "restarts": 1,
+          "races": 1,
+          "commits": 4,
+          "rejected": 3
+        },
+        {
+          "at": 1797952190222,
+          "expires": 1797955790222,
+          "status": "pass",
+          "phase": "complete",
+          "checks": 47,
+          "counts": [2, 1, 7, 6, 2, 3, 3, 2, 7, 5, 3, 2, 4],
+          "confirmed": 5,
+          "details": 2,
+          "restarts": 1,
+          "races": 1,
+          "commits": 4,
+          "rejected": 3
+        }
+      ]
+    }
+  ],
+  "controls": {
+    "wrongReceipt": "rejected",
+    "missingAudit": "inconclusive",
+    "shortenedHistory": "rejected",
+    "swapAfterProof": "blocked",
+    "previousSubject": {
+      "presented": "9ba840981d569252097ee00160b65f074b596c311d0a0eecd4d2cab9cbc3995f",
+      "name": "gleif",
+      "status": "refused",
+      "phase": "subject",
+      "version": "1919482a-7169-448a-aa07-b21500939c6a",
+      "subject": "107ec0ff4550f878692bb039bb96f4974fb641494e67e0bba7abe398c9ac26ca",
+      "http": 404
+    },
+    "afterRollback": "rejected"
+  },
+  "restored": {
+    "version": "9c5d4fba-9630-4b6a-99f2-348e9067e6d6",
+    "at": "2026-12-22T15:10:12.261939Z",
+    "percentage": 100,
+    "bindings": "verified"
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "id": "record-selection@1",
+  "providers": {
+    "npm": {
+      "tag": 1,
+      "operation": "package-release@1",
+      "records": 2
+    },
+    "gleif": {
+      "tag": 2,
+      "operation": "legal-entity@1",
+      "records": 5
+    }
+  },
+  "verb": "Record.select",
+  "input": {
+    "id": "RecordID"
+  },
+  "guards": {
+    "authorized": true,
+    "sameEdition": true
+  },
+  "requires": {
+    "validKey": true,
+    "validVersion": true
+  },
+  "ensures": {
+    "sameRecord": true,
+    "oneCommit": true,
+    "originalReceipt": true,
+    "preserveLaterSelection": true
+  },
+  "otherwise": {
+    "deniedNoEffect": true
+  },
+  "claims": {
+    "Record.select": {
+      "Record.select.type": "Selection",
+      "Record.select.sameRecord": true,
+      "Record.select.oneCommit": true,
+      "Record.select.originalReceipt": true,
+      "Record.select.preserveLaterSelection": true
+    },
+    "Record.select.denied": {
+      "Record.select.deniedNoEffect": true
+    }
+  },
+  "expiresAfterMs": 3600000,
+  "checksByPhase": [2, 1, 7, 6, 2, 3, 3, 2, 7, 5, 3, 2, 4],
+  "checks": [
+    "authority",
+    "provenance",
+    "lookup",
+    "lostReply",
+    "laterSelection",
+    "firstRetry",
+    "conflict",
+    "stale",
+    "race",
+    "clear",
+    "withdraw",
+    "audit",
+    "controls"
+  ]
+}
