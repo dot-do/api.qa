@@ -1,0 +1,31 @@
+{
+  "profile": "public-record@1",
+  "page": 2,
+  "providers": {
+    "gleif": {
+      "operation": "legal-entity@1",
+      "compare": "name",
+      "sources": ["https://api.gleif.org/api/v1/lei-records?page%5Bsize%5D=5&filter%5Bentity.legalAddress.country%5D=US"]
+    },
+    "usgs": {
+      "operation": "earthquake@1",
+      "compare": "time",
+      "sources": ["https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson"]
+    },
+    "crossref": {
+      "operation": "journal-article@1",
+      "compare": "title",
+      "sources": ["https://api.crossref.org/works?rows=5&filter=type:journal-article&select=DOI,publisher,title,created"]
+    },
+    "npm": {
+      "operation": "package-release@1",
+      "compare": "version",
+      "sources": ["https://registry.npmjs.org/wrangler/4.112.0","https://registry.npmjs.org/wrangler/latest"]
+    },
+    "pypi": {
+      "operation": "distribution@1",
+      "compare": "version",
+      "sources": ["https://pypi.org/pypi/requests/json"]
+    }
+  }
+}
