@@ -5,9 +5,9 @@ backend catches up. The design rules are in `.agents/context/DESIGN.md`.
 
 ## To go live
 
-- [ ] **0.4.4 is in `main` first (#11).** Live runs 0.4.4 and `main` has 0.3.0.
-      `deploy.yml` deploys every push to `main`, so the site can't go in before the
-      checker it was built on. This branch starts from `vitest-workers-pool`.
+- [ ] **It's merged with a merge commit.** This has the 0.4.4 checker (#11) and the
+      site together. Live already runs 0.4.4, and `deploy.yml` deploys every push to
+      `main`, so merging this puts the site live. A merge commit also closes #11.
 - [ ] **JavaScript and CSS files are OK.** The old design rules said no to both.
       The site needs them: 49 KB compressed on every page, plus 126 KB for the 3D
       letter, loaded only when someone scrolls near it.
