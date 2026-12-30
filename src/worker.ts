@@ -788,7 +788,9 @@ export function createApp(
           // right now. Asking for a picture never starts a check.
           const picture = path === '/og.png' ? 'home' : /^\/og\/(.+)\.png$/.exec(path)?.[1]
           if (picture && opts.png) {
-            const report = picture === 'home' ? undefined
+            // Only a domain is looked up. Any other name gets the site's own picture, and never reaches KV, which refuses a long key.
+            const named = picture.length < 254 && DOMAIN_ROUTE.test(`/${picture}`)
+            const report = !named ? undefined
               : (await cache?.getDomain(picture, now()))?.report ?? (await samples()).find((s) => site.host(s) === picture)
             const bytes = await opts.png(report && !site.silent(report) ? gradeImage(report) : homeImage())
             // `?v=` is the report's fingerprint, so that picture never changes.

@@ -294,6 +294,27 @@ describe('share images', () => {
     expect(asked).toEqual([])
   })
 
+  it('draw the site’s own picture for a name that isn’t a domain, without looking it up', async () => {
+    const looked: string[] = []
+    class Watched extends MemoryKV {
+      override async get(key: string): Promise<string | null> {
+        looked.push(key)
+        // What Workers KV does with a key over 512 bytes.
+        if (key.length > 512) throw new Error('KV GET failed: 414 UTF-8 encoded length exceeds key length limit of 512.')
+        return super.get(key)
+      }
+    }
+    const { a, svgs } = drawn(new ReportCache(new Watched(), 300))
+    for (const name of ['a'.repeat(600), `${'a'.repeat(300)}.example`, 'not a domain', 'a/b.example']) {
+      const res = await get(a, `/og/${encodeURIComponent(name).replace(/%2F/g, '/')}.png`)
+      expect(res.status, name).toBe(200)
+      expect(res.headers.get('content-type')).toBe('image/png')
+    }
+    expect(svgs).toHaveLength(4)
+    expect(new Set(svgs)).toEqual(new Set([homeImage()]))
+    expect(looked).toEqual([])
+  })
+
   it('can’t be made to say something else', async () => {
     const { a, svgs } = drawn()
     await get(a, '/og/api.qa.png?grade=F&title=nonsense')
