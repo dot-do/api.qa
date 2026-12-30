@@ -173,7 +173,7 @@ function letter(grade: string, words: string, cx: number, cy: number, height: nu
 
 /** The logo and the name, top left. */
 const name = (x: number): string =>
-  logoAt(x, 71, 4, BONE, '#48CD91') + type('api.qa', x + 60, 107, 34, BONE, { weight: 600 })
+  logoAt(x, 73, 4, BONE, '#48CD91') + type('api.qa', x + 56, 107, 34, BONE, { weight: 600 })
 
 /** The picture for a report. */
 export function gradeImage(report: Report): string {

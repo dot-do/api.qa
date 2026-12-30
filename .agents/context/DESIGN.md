@@ -27,7 +27,7 @@ its own, the grade colors.
 - **No request to anyone else.** Fonts, scripts and images are on api.qa.
 - **No hand-drawn icons, and no typed characters as icons.** Lucide only, in the
   sprite in `src/site/pages.ts`. The logo comes from `src/icons.ts` everywhere:
-  pages, the browser tab, the home screen and share images.
+  pages, the browser tab, the home screen and share images. Don't redraw it.
 - **Say "graded", never "certified"** (`docs/default-provider-program.md`, §4).
 - **The checker never imports the site.** Same report in, same page out.
 

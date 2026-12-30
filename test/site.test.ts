@@ -54,7 +54,7 @@ describe('the pages', () => {
 
   it('the logo is one drawing: in the header, the footer, the browser tab and share images', async () => {
     const a = app()
-    const shape = /class="sh" d="([^"]+)"/.exec(await text(a, '/favicon.svg', '*/*'))![1]!
+    const shape = /class="sh" fill-rule="evenodd" d="([^"]+)"/.exec(await text(a, '/favicon.svg', '*/*'))![1]!
     expect((await text(a, '/')).split(shape)).toHaveLength(3)
     expect(homeImage()).toContain(shape)
     for (const path of ['/favicon.ico', '/apple-touch-icon.png'])

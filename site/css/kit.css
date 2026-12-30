@@ -628,8 +628,8 @@ dt {
 /* the logo. In the header each of its squares is exactly 2 px, so it's sharp on every screen */
 .mark {
   flex: none;
-  width: 22px;
-  height: 24px;
+  width: 20px;
+  height: 22px;
   fill: currentColor;
   stroke: none;
   shape-rendering: crispEdges;
@@ -641,13 +641,13 @@ dt {
   fill: var(--g-aplus);
 }
 .lock .mark {
-  width: 27.5px;
-  height: 30px;
+  width: 30px;
+  height: 33px;
 }
 @media (min-resolution: 2.5dppx) {
   .lock .mark {
-    width: 25.6667px;
-    height: 28px;
+    width: 26.6667px;
+    height: 29.3333px;
   }
 }
 .mth {
