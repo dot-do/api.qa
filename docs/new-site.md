@@ -11,10 +11,13 @@ backend catches up. The design rules are in `.agents/context/DESIGN.md`.
 - [ ] **JavaScript and CSS files are OK.** The old design rules said no to both.
       The site needs them: 49 KB compressed on every page, plus 126 KB for the 3D
       letter, loaded only when someone scrolls near it.
-- [ ] **The terms and privacy text is signed off.** It's in `src/site/docs.ts`,
+- [x] **The terms and privacy text is signed off.** It's in `src/site/docs.ts`,
       under `LEGAL`.
 - [ ] `npm test` and `npm run typecheck` pass.
-- [ ] After the deploy: `curl https://api.qa/api.qa` still says A+, 10 of 10.
+- [ ] After the deploy: `curl https://api.qa/api.qa` still says A+, 10 of 10,
+      `/health` says 0.4.4, and `/`, `/apis.ax`, `/_site/site.js` and
+      `/og/home.png` all load. If something's wrong, `npx wrangler@4 rollback` puts
+      the last version back.
 
 Nothing else has to be ready. Whatever the service doesn't do yet is switched off.
 
