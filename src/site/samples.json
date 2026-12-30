@@ -1,0 +1,1942 @@
+[
+  {
+    "$type": "VerificationReport",
+    "verifier": "api.qa",
+    "verifierVersion": "0.4.4",
+    "mode": "remote",
+    "target": "https://apis.ax",
+    "verifiedAt": "2026-12-29T02:41:53.337Z",
+    "seed": 161263558,
+    "discovery": {
+      "evidenceDigest": "bb4237928b6a388b14603509182b3b553eb72d0f1b399cf0ae93717c944ec626"
+    },
+    "checks": [
+      {
+        "id": "llms-txt",
+        "title": "llms.txt is served and agent-actionable",
+        "verdict": "pass",
+        "detail": "markdown with an H1 and substantive content",
+        "evidence": ["surface:llms.txt"],
+        "axItem": 1
+      },
+      {
+        "id": "agents-json",
+        "title": "/.well-known/agents.json capability card parses",
+        "verdict": "pass",
+        "detail": "valid JSON; name=\"apis.ax\", 2 http endpoint(s) declared",
+        "evidence": ["surface:agents.json"],
+        "axItem": 2
+      },
+      {
+        "id": "icp-json",
+        "title": "/icp.json self-classification surface",
+        "verdict": "pass",
+        "detail": "valid JSON with agent_classes — an agent can self-classify",
+        "evidence": ["surface:icp.json"],
+        "axItem": 3
+      },
+      {
+        "id": "content-negotiation",
+        "title": "root content-negotiates (curl → markdown, browser → HTML, agent JSON → JSON/non-HTML)",
+        "verdict": "pass",
+        "detail": "Accept: */* got non-HTML text; Accept: text/html got HTML; Accept: application/json served no JSON body but did NOT return HTML (agent-actionable non-HTML fallback — partial credit)",
+        "evidence": ["probe:root-as-agent", "probe:root-as-browser", "probe:root-as-json"],
+        "axItem": 4
+      },
+      {
+        "id": "openapi",
+        "title": "machine-readable API contract (OpenAPI) is published",
+        "verdict": "pass",
+        "detail": "OpenAPI parses; 9 path(s), 7 keyless GET candidate(s)",
+        "evidence": ["surface:openapi"],
+        "axItem": 5
+      },
+      {
+        "id": "mcp-declared",
+        "title": "MCP interface declared with transport + tools",
+        "verdict": "pass",
+        "detail": "mcp: stdio with tools [orient, whoAmI, signup, claim, claimStatus, balance, credits, earnTasks, earnSubmit, search, call, verify] (presence-grade; stdio not spawned)",
+        "evidence": ["surface:agents.json"],
+        "axItem": 6
+      },
+      {
+        "id": "mcp-oauth-protected-resource",
+        "title": "MCP endpoint publishes RFC 9728 protected-resource metadata",
+        "verdict": "skip",
+        "detail": "MCP declared stdio transport (no url) — not an OAuth resource server; skipped",
+        "evidence": ["surface:agents.json", "surface:mcp:oauth-protected-resource"]
+      },
+      {
+        "id": "mcp-oauth-as-metadata",
+        "title": "authorization server publishes RFC 8414 metadata (openid-configuration fallback)",
+        "verdict": "skip",
+        "detail": "MCP declared stdio transport (no url) — not an OAuth resource server; skipped",
+        "evidence": [
+          "surface:mcp:oauth-protected-resource",
+          "surface:mcp:oauth-authorization-server",
+          "surface:mcp:openid-configuration"
+        ]
+      },
+      {
+        "id": "mcp-pkce",
+        "title": "authorization server advertises PKCE S256 (RFC 7636)",
+        "verdict": "skip",
+        "detail": "MCP declared stdio transport (no url) — not an OAuth resource server; skipped",
+        "evidence": ["surface:mcp:oauth-authorization-server", "surface:mcp:openid-configuration"]
+      },
+      {
+        "id": "mcp-oauth-dcr",
+        "title": "authorization server supports Dynamic Client Registration (RFC 7591)",
+        "verdict": "skip",
+        "detail": "MCP declared stdio transport (no url) — not an OAuth resource server; skipped",
+        "evidence": ["surface:mcp:oauth-authorization-server", "surface:mcp:openid-configuration"]
+      },
+      {
+        "id": "mcp-oauth-resource-indicators",
+        "title": "protected-resource declares an RFC 8707 audience bound to the MCP origin",
+        "verdict": "skip",
+        "detail": "MCP declared stdio transport (no url) — not an OAuth resource server; skipped",
+        "evidence": ["surface:mcp:oauth-protected-resource"]
+      },
+      {
+        "id": "mcp-www-authenticate",
+        "title": "unauthenticated MCP request returns 401 with WWW-Authenticate → protected-resource metadata",
+        "verdict": "skip",
+        "detail": "MCP declared stdio transport (no url) — not an OAuth resource server; skipped",
+        "evidence": ["probe:mcp:unauthenticated"]
+      },
+      {
+        "id": "aap-discovery",
+        "title": "AAP discovery advertises Ed25519 + approval methods + register/status/revoke + jwks_uri",
+        "verdict": "skip",
+        "detail": "no /.well-known/agent-configuration document (2xx) — target does not claim the Agent Auth Protocol",
+        "evidence": ["surface:agent-configuration"]
+      },
+      {
+        "id": "authmd-agent-identity",
+        "title": "auth.md agent-identity advertised (agent_auth identity/claim/events + ID-JAG + SET revocation)",
+        "verdict": "skip",
+        "detail": "no authorization-server metadata resolved (no MCP/OAuth AS declared) — nothing advertises an agent_auth block",
+        "evidence": ["surface:mcp:oauth-authorization-server", "surface:mcp:openid-configuration"]
+      },
+      {
+        "id": "keyless-flow",
+        "title": "at least one declared endpoint answers 2xx with no key",
+        "verdict": "pass",
+        "detail": "3/3 sampled endpoint(s) answered 2xx keyless (seed 161263558)",
+        "evidence": [
+          "probe:endpoint:GET /api/listings",
+          "probe:endpoint:GET /icp.json",
+          "probe:endpoint:GET /directory"
+        ],
+        "axItem": 7
+      },
+      {
+        "id": "offers-402",
+        "title": "payment boundaries answer as structured 402 offers",
+        "verdict": "fail",
+        "detail": "no monetization.offers declared — payment boundaries are dead ends, not offers (observed pricing model: undetermined — only an observed \"free\" declaration earns the vacuous pass) — got: status 200",
+        "evidence": ["surface:agents.json"],
+        "axItem": 8
+      },
+      {
+        "id": "linkset",
+        "title": "surfaces cross-reference each other (linkset)",
+        "verdict": "pass",
+        "detail": "Link header present on root",
+        "evidence": ["surface:llms.txt", "probe:root-as-agent"],
+        "axItem": 9
+      },
+      {
+        "id": "attestation",
+        "title": "attestation/identity ladder is declared",
+        "verdict": "pass",
+        "detail": "attestation ladder declared (agents.json attestationLadder / icp.json ladder)",
+        "evidence": ["surface:agents.json", "surface:icp.json"],
+        "axItem": 10
+      },
+      {
+        "id": "schema-conformance",
+        "title": "sampled responses conform to their published schemas",
+        "verdict": "pass",
+        "detail": "2 sampled response(s) conform to their OpenAPI schemas",
+        "evidence": [
+          "probe:endpoint:GET /api/listings",
+          "probe:endpoint:GET /icp.json",
+          "probe:endpoint:GET /directory"
+        ]
+      },
+      {
+        "id": "claims-honesty",
+        "title": "claimed endpoints actually exist (no ghost surface)",
+        "verdict": "pass",
+        "detail": "every probed claimed endpoint exists (no 404/5xx)",
+        "evidence": [
+          "probe:endpoint:GET /api/listings",
+          "probe:endpoint:GET /icp.json",
+          "probe:endpoint:GET /directory"
+        ]
+      },
+      {
+        "id": "contract-diff",
+        "title": "live responses match the published OpenAPI contract (full diff)",
+        "verdict": "pass",
+        "detail": "live surface conforms to every declared contract; 33 additive deviation(s) (undeclared field/endpoint — live has more than declared, non-breaking)",
+        "evidence": [
+          "contract:GET /",
+          "contract:GET /axp",
+          "contract:GET /llms.txt",
+          "contract:GET /pricing.json",
+          "probe:endpoint:GET /api/listings",
+          "probe:endpoint:GET /directory",
+          "probe:endpoint:GET /icp.json"
+        ]
+      },
+      {
+        "id": "mcp-server-json",
+        "title": "MCP registry manifest (server.json) is valid and registry-publishable",
+        "verdict": "skip",
+        "detail": "no server.json manifest served at the well-known/declared path — target is not claiming MCP-registry publishability",
+        "evidence": ["surface:mcp:server-json"]
+      },
+      {
+        "id": "mcp-remote-live",
+        "title": "declared MCP remote resolves live (initialize → tools/list advertises tools)",
+        "verdict": "skip",
+        "detail": "no server.json manifest — no registry remote to resolve",
+        "evidence": ["surface:mcp:server-json", "probe:mcp:remote-initialize", "probe:mcp:remote-tools-list"]
+      },
+      {
+        "id": "mcp-registry-ownership",
+        "title": "domain/account can prove ownership to publish under its reverse-DNS namespace",
+        "verdict": "skip",
+        "detail": "no server.json manifest — no namespace ownership to prove",
+        "evidence": [
+          "surface:mcp:server-json",
+          "surface:mcp:registry-auth-well-known",
+          "probe:mcp:registry-dns-txt",
+          "probe:mcp:registry-presence"
+        ]
+      },
+      {
+        "id": "mcp-registry-presence",
+        "title": "server is present in the official MCP registry (informational)",
+        "verdict": "skip",
+        "detail": "no server.json manifest — registry presence not applicable",
+        "evidence": ["surface:mcp:server-json", "probe:mcp:registry-presence"]
+      },
+      {
+        "id": "mcp-ui-resource-linkage",
+        "title": "MCP-UI tool result links a ui:// resource served with an MCP-Apps MIME",
+        "verdict": "skip",
+        "detail": "no MCP-UI declared (no tool advertises a ui:// template) — informational not-ready, not a failure",
+        "evidence": [
+          "probe:mcp:remote-tools-list",
+          "probe:mcp:ui-tools-call",
+          "probe:mcp:ui-resource-read",
+          "probe:mcp:ui-external-url"
+        ]
+      },
+      {
+        "id": "mcp-ui-self-contained",
+        "title": "ui:// srcDoc is self-contained (no remote code) and CSP-safe",
+        "verdict": "skip",
+        "detail": "no MCP-UI declared (no tool advertises a ui:// template) — informational not-ready, not a failure",
+        "evidence": [
+          "probe:mcp:remote-tools-list",
+          "probe:mcp:ui-tools-call",
+          "probe:mcp:ui-resource-read",
+          "probe:mcp:ui-external-url"
+        ]
+      },
+      {
+        "id": "mcp-ui-envelope-hygiene",
+        "title": "no secret leaks into a model-visible channel (content/structuredContent)",
+        "verdict": "skip",
+        "detail": "no MCP-UI declared (no tool advertises a ui:// template) — informational not-ready, not a failure",
+        "evidence": [
+          "probe:mcp:remote-tools-list",
+          "probe:mcp:ui-tools-call",
+          "probe:mcp:ui-resource-read",
+          "probe:mcp:ui-external-url"
+        ]
+      },
+      {
+        "id": "mcp-ui-register-parity",
+        "title": "widget structuredContent is consistent with the agent/API register (no divergence)",
+        "verdict": "skip",
+        "detail": "no MCP-UI declared (no tool advertises a ui:// template) — informational not-ready, not a failure",
+        "evidence": [
+          "probe:mcp:remote-tools-list",
+          "probe:mcp:ui-tools-call",
+          "probe:mcp:ui-resource-read",
+          "probe:mcp:ui-external-url"
+        ]
+      },
+      {
+        "id": "mcp-ui-host-render",
+        "title": "first-render-without-input tolerance + tool annotations / widgetDescription present",
+        "verdict": "skip",
+        "detail": "no MCP-UI declared (no tool advertises a ui:// template) — informational not-ready, not a failure",
+        "evidence": [
+          "probe:mcp:remote-tools-list",
+          "probe:mcp:ui-tools-call",
+          "probe:mcp:ui-resource-read",
+          "probe:mcp:ui-external-url"
+        ]
+      },
+      {
+        "id": "ui-stream-transport",
+        "title": "UI-message-stream is served with the v1 stream header and an SSE content-type",
+        "verdict": "skip",
+        "detail": "no UI-message-stream face declared (no interfaces.uiMessageStream) — informational not-ready, not a failure",
+        "evidence": ["probe:ui-message-stream", "probe:ui-message-stream-twin"]
+      },
+      {
+        "id": "ui-stream-framing",
+        "title": "SSE framing is valid — data:{json} chunks, a bare [DONE] terminal, each payload a typed JSON part",
+        "verdict": "skip",
+        "detail": "no UI-message-stream face declared (no interfaces.uiMessageStream) — informational not-ready, not a failure",
+        "evidence": ["probe:ui-message-stream", "probe:ui-message-stream-twin"]
+      },
+      {
+        "id": "ui-stream-part-shapes",
+        "title": "every UI-message-stream part is spec-correct (known type, required fields present)",
+        "verdict": "skip",
+        "detail": "no UI-message-stream face declared (no interfaces.uiMessageStream) — informational not-ready, not a failure",
+        "evidence": ["probe:ui-message-stream", "probe:ui-message-stream-twin"]
+      },
+      {
+        "id": "ui-stream-envelope-hygiene",
+        "title": "no secret leaks into any UI-message-stream part (token/key in a part → FAIL)",
+        "verdict": "skip",
+        "detail": "no UI-message-stream face declared (no interfaces.uiMessageStream) — informational not-ready, not a failure",
+        "evidence": ["probe:ui-message-stream", "probe:ui-message-stream-twin"]
+      },
+      {
+        "id": "ui-stream-parity",
+        "title": "tool-output-available `output` is byte/JSON-consistent with the JSON twin (no divergence)",
+        "verdict": "skip",
+        "detail": "no UI-message-stream face declared (no interfaces.uiMessageStream) — informational not-ready, not a failure",
+        "evidence": ["probe:ui-message-stream", "probe:ui-message-stream-twin"]
+      },
+      {
+        "id": "digital-link-resolver",
+        "title": "a DECLARED Digital Link interface serves a schema-valid GS1 resolver description file at its well-known",
+        "verdict": "skip",
+        "detail": "no Digital Link interface declared (agents.json `interfaces.digitalLink` absent) — the interface is OPTIONAL and this card does not claim it, so nothing was fetched and nothing is judged; under a pinned must:pass this fails closed",
+        "evidence": ["surface:agents.json", "surface:gs1resolver"]
+      },
+      {
+        "id": "published-test-suite",
+        "title": "a DECLARED test-suite interface publishes a digest-pinned suite the surface actually passes",
+        "verdict": "skip",
+        "detail": "no published test suite interface declared (agents.json `interfaces.testSuite` absent) — the interface is OPTIONAL and this card does not claim it, so nothing was fetched and nothing is judged; under a pinned must:pass this fails closed",
+        "evidence": ["surface:agents.json", "surface:testsuite"]
+      },
+      {
+        "id": "capability-coverage",
+        "title": "every capability the card declares is exercised by a passing test of its published suite",
+        "verdict": "skip",
+        "detail": "no published test suite interface declared (agents.json `interfaces.testSuite` absent) — capability coverage is judged only over a declared suite's run (A.8.7): nothing is claimed, so nothing is judged; under a pinned must:pass this fails closed",
+        "evidence": ["surface:agents.json", "surface:openapi", "surface:testsuite"]
+      },
+      {
+        "id": "machine-legible-home",
+        "title": "home + typed bodies are machine-legible for every machine-class client (AXP Clause 3)",
+        "verdict": "skip",
+        "detail": "no probe manifest declared (agents.json top-level `probes`) — target does not claim AXP; under a pinned must:pass this fails closed",
+        "evidence": [
+          "probe:root-as-agent",
+          "probe:root-as-json",
+          "probe:root-as-agent-ua",
+          "probe:endpoint:GET /api/listings",
+          "probe:endpoint:GET /icp.json",
+          "probe:endpoint:GET /directory"
+        ]
+      },
+      {
+        "id": "conneg-accept",
+        "title": "explicit Accept selects its face: text/html → HTML, application/json → JSON, text/markdown → markdown (AXP A.7 step 2)",
+        "verdict": "skip",
+        "detail": "no probe manifest declared (agents.json top-level `probes`) — target does not claim AXP; under a pinned must:pass this fails closed",
+        "evidence": ["probe:root-as-browser", "probe:root-as-json", "probe:root-as-markdown"]
+      },
+      {
+        "id": "conneg-client-class",
+        "title": "client-class defaults on Accept: */*: browser (Sec-Fetch) → HTML, known agent UA → markdown, everything else → JSON (AXP A.7 step 3)",
+        "verdict": "skip",
+        "detail": "no probe manifest declared (agents.json top-level `probes`) — target does not claim AXP; under a pinned must:pass this fails closed",
+        "evidence": ["probe:root-as-agent", "probe:root-as-browser-navigate", "probe:root-as-agent-ua"]
+      },
+      {
+        "id": "conneg-alternates",
+        "title": "every face response advertises its sibling faces via Link rel=\"alternate\" (AXP A.7.5)",
+        "verdict": "skip",
+        "detail": "no probe manifest declared (agents.json top-level `probes`) — target does not claim AXP; under a pinned must:pass this fails closed",
+        "evidence": ["probe:root-as-agent", "probe:root-as-browser", "probe:root-as-markdown"]
+      },
+      {
+        "id": "conneg-forced-face",
+        "title": "Link-advertised face addresses pin their face against a contradictory Accept (AXP A.7 rule 1)",
+        "verdict": "skip",
+        "detail": "no probe manifest declared (agents.json top-level `probes`) — target does not claim AXP; under a pinned must:pass this fails closed",
+        "evidence": ["probe:face:html", "probe:face:json", "probe:face:md"]
+      },
+      {
+        "id": "card-interfaces-linked",
+        "title": "card names its interfaces and card ↔ openapi ↔ llms.txt mutually cross-link (AXP Clause 6)",
+        "verdict": "skip",
+        "detail": "no probe manifest declared (agents.json top-level `probes`) — target does not claim AXP; under a pinned must:pass this fails closed",
+        "evidence": ["surface:agents.json", "surface:llms.txt"]
+      },
+      {
+        "id": "probe-manifest",
+        "title": "card-declared probe manifest is valid",
+        "verdict": "skip",
+        "detail": "no probe manifest declared (agents.json top-level `probes`) — nothing to validate",
+        "evidence": ["surface:agents.json"]
+      },
+      {
+        "id": "card-interfaces-linked",
+        "title": "capability card names its interfaces and cross-links its sibling surfaces",
+        "verdict": "skip",
+        "detail": "no probe manifest — target does not claim the agent-first API contract",
+        "evidence": ["surface:agents.json"]
+      }
+    ],
+    "axScore": {
+      "points": 9,
+      "max": 10,
+      "items": [
+        {
+          "item": 1,
+          "id": "llms-txt",
+          "title": "llms.txt is served and agent-actionable",
+          "verdict": "pass"
+        },
+        {
+          "item": 2,
+          "id": "agents-json",
+          "title": "/.well-known/agents.json capability card parses",
+          "verdict": "pass"
+        },
+        {
+          "item": 3,
+          "id": "icp-json",
+          "title": "/icp.json self-classification surface",
+          "verdict": "pass"
+        },
+        {
+          "item": 4,
+          "id": "content-negotiation",
+          "title": "root content-negotiates (curl → markdown, browser → HTML, agent JSON → JSON/non-HTML)",
+          "verdict": "pass"
+        },
+        {
+          "item": 5,
+          "id": "openapi",
+          "title": "machine-readable API contract (OpenAPI) is published",
+          "verdict": "pass"
+        },
+        {
+          "item": 6,
+          "id": "mcp-declared",
+          "title": "MCP interface declared with transport + tools",
+          "verdict": "pass"
+        },
+        {
+          "item": 7,
+          "id": "keyless-flow",
+          "title": "at least one declared endpoint answers 2xx with no key",
+          "verdict": "pass"
+        },
+        {
+          "item": 8,
+          "id": "offers-402",
+          "title": "payment boundaries answer as structured 402 offers",
+          "verdict": "fail"
+        },
+        {
+          "item": 9,
+          "id": "linkset",
+          "title": "surfaces cross-reference each other (linkset)",
+          "verdict": "pass"
+        },
+        {
+          "item": 10,
+          "id": "attestation",
+          "title": "attestation/identity ladder is declared",
+          "verdict": "pass"
+        }
+      ]
+    },
+    "grade": "A",
+    "gradeNotes": [],
+    "evidence": {
+      "target": "https://apis.ax",
+      "fetchedAt": "2026-12-28T23:53:10.896Z",
+      "seed": 42,
+      "items": [
+        {
+          "role": "probe:root-as-agent",
+          "url": "https://apis.ax/",
+          "method": "GET",
+          "accept": "*/*",
+          "status": 200,
+          "contentType": "text/markdown; charset=utf-8",
+          "headers": {},
+          "body": "---\n$id: https://apis.ax/\n$type: WebSite\n$context: https://schema.org\ntitle: \"apis.ax — the agent-first API catalog\"\n---\n\n# apis.ax — the agent-first API catalog\n\n**AX = Agent eXperience — what UX and DX were for humans, AX is for agents.**\n\napis.ax is the agent-first API catalog, admission-gated by **AXP — the Agent\neXperience Protocol** — judged by api.qa, never self-graded. **42\nlistings** today, every verdict pending: api.qa has ratified no digest yet.\nAdmission's contract is `passed: true` at a ratified digest, or nothing —\nthe catalog holds no grade it did not earn.\n\n## Do (keyless — first value before the first ask)\n\n```sh\ncurl https://apis.ax/                      # this page (you ar\n",
+          "elapsedMs": 26
+        },
+        {
+          "role": "probe:root-as-browser",
+          "url": "https://apis.ax/",
+          "method": "GET",
+          "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          "status": 200,
+          "contentType": "text/html; charset=utf-8",
+          "headers": {},
+          "body": "<!DOCTYPE html>\n<html lang=\"en\" data-site=\"live\" data-view=\"human\" data-verdicts=\"live\" data-checks=\"off\" data-axp=\"0.1.0\" data-rev=\"ba49369a7e\">\n<head>\n<meta charset=\"utf-8\">\n<title>APIs.ax, the API catalog your agent can shop</title>\n<meta name=\"description\" content=\"Give your agent a job and a limit. It finds the API, tries it and pays.\">\n<link rel=\"canonical\" href=\"https://apis.ax/\">\n<meta property=\"og:type\" content=\"website\">\n<meta property=\"og:site_name\" content=\"APIs.ax\">\n<meta property=\"og:title\" content=\"APIs.ax, the API catalog your agent can shop\">\n<meta property=\"og:description\" content=\"Give your agent a job and a limit. It finds the API, tries it and pays.\">\n<meta property=\"og:\n",
+          "elapsedMs": 52
+        },
+        {
+          "role": "probe:root-as-json",
+          "url": "https://apis.ax/",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 200,
+          "contentType": "text/markdown; charset=utf-8",
+          "headers": {},
+          "body": "---\n$id: https://apis.ax/\n$type: WebSite\n$context: https://schema.org\ntitle: \"apis.ax — the agent-first API catalog\"\n---\n\n# apis.ax — the agent-first API catalog\n\n**AX = Agent eXperience — what UX and DX were for humans, AX is for agents.**\n\napis.ax is the agent-first API catalog, admission-gated by **AXP — the Agent\neXperience Protocol** — judged by api.qa, never self-graded. **42\nlistings** today, every verdict pending: api.qa has ratified no digest yet.\nAdmission's contract is `passed: true` at a ratified digest, or nothing —\nthe catalog holds no grade it did not earn.\n\n## Do (keyless — first value before the first ask)\n\n```sh\ncurl https://apis.ax/                      # this page (you ar\n",
+          "elapsedMs": 6
+        },
+        {
+          "role": "probe:root-as-markdown",
+          "url": "https://apis.ax/",
+          "method": "GET",
+          "accept": "text/markdown",
+          "status": 200,
+          "contentType": "text/markdown; charset=utf-8",
+          "headers": {},
+          "body": "---\n$id: https://apis.ax/\n$type: WebSite\n$context: https://schema.org\ntitle: \"apis.ax — the agent-first API catalog\"\n---\n\n# apis.ax — the agent-first API catalog\n\n**AX = Agent eXperience — what UX and DX were for humans, AX is for agents.**\n\napis.ax is the agent-first API catalog, admission-gated by **AXP — the Agent\neXperience Protocol** — judged by api.qa, never self-graded. **42\nlistings** today, every verdict pending: api.qa has ratified no digest yet.\nAdmission's contract is `passed: true` at a ratified digest, or nothing —\nthe catalog holds no grade it did not earn.\n\n## Do (keyless — first value before the first ask)\n\n```sh\ncurl https://apis.ax/                      # this page (you ar\n",
+          "elapsedMs": 6
+        },
+        {
+          "role": "probe:root-as-browser-navigate",
+          "url": "https://apis.ax/",
+          "method": "GET",
+          "accept": "*/*",
+          "status": 200,
+          "contentType": "text/markdown; charset=utf-8",
+          "headers": {},
+          "body": "---\n$id: https://apis.ax/\n$type: WebSite\n$context: https://schema.org\ntitle: \"apis.ax — the agent-first API catalog\"\n---\n\n# apis.ax — the agent-first API catalog\n\n**AX = Agent eXperience — what UX and DX were for humans, AX is for agents.**\n\napis.ax is the agent-first API catalog, admission-gated by **AXP — the Agent\neXperience Protocol** — judged by api.qa, never self-graded. **42\nlistings** today, every verdict pending: api.qa has ratified no digest yet.\nAdmission's contract is `passed: true` at a ratified digest, or nothing —\nthe catalog holds no grade it did not earn.\n\n## Do (keyless — first value before the first ask)\n\n```sh\ncurl https://apis.ax/                      # this page (you ar\n",
+          "elapsedMs": 13
+        },
+        {
+          "role": "probe:root-as-agent-ua",
+          "url": "https://apis.ax/",
+          "method": "GET",
+          "accept": "*/*",
+          "status": 200,
+          "contentType": "text/markdown; charset=utf-8",
+          "headers": {},
+          "body": "---\n$id: https://apis.ax/\n$type: WebSite\n$context: https://schema.org\ntitle: \"apis.ax — the agent-first API catalog\"\n---\n\n# apis.ax — the agent-first API catalog\n\n**AX = Agent eXperience — what UX and DX were for humans, AX is for agents.**\n\napis.ax is the agent-first API catalog, admission-gated by **AXP — the Agent\neXperience Protocol** — judged by api.qa, never self-graded. **42\nlistings** today, every verdict pending: api.qa has ratified no digest yet.\nAdmission's contract is `passed: true` at a ratified digest, or nothing —\nthe catalog holds no grade it did not earn.\n\n## Do (keyless — first value before the first ask)\n\n```sh\ncurl https://apis.ax/                      # this page (you ar\n",
+          "elapsedMs": 6
+        },
+        {
+          "role": "surface:llms.txt",
+          "url": "https://apis.ax/llms.txt",
+          "method": "GET",
+          "accept": "*/*",
+          "status": 200,
+          "contentType": "text/markdown; charset=utf-8",
+          "headers": {},
+          "body": "# apis.ax\n\n> The agent-first API catalog — every high-quality API an agent needs mid-task, agent-legible by construction, worst-case cost on the wire before the first call.\n\napis.ax is an App on **apps.ax** — the multi-tenant interpreter. ONE typed\nListing Definition renders every face — the JSON API, the faceted HTML directory\n(human register), and the markdown-of-live-state twin (agent register) — from the\nsame live state, selected BY HOSTNAME. Facets are derived from the Listing type,\nnot hand-authored.\n\n## Faces\n\n- [Directory (markdown twin)](https://apis.ax/directory?format=md): the live App state as markdown.\n- [Directory (HTML)](https://apis.ax/directory?format=html): the designed, fa\n",
+          "elapsedMs": 16
+        },
+        {
+          "role": "surface:agents.json",
+          "url": "https://apis.ax/.well-known/agents.json",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "headers": {},
+          "body": "{\n  \"name\": \"apis.ax\",\n  \"description\": \"The agent-first API catalog — every high-quality API an agent needs mid-task, agent-legible by construction, worst-case cost on the wire before the first call.\",\n  \"url\": \"https://apis.ax\",\n  \"interfaces\": {\n    \"http\": {\n      \"browse\": {\n        \"method\": \"GET\",\n        \"url\": \"https://apis.ax/api/listings\",\n        \"contentType\": \"application/json\",\n        \"auth\": \"none\",\n        \"returns\": \"200 { app, listings[], facets[], query?, filters, total, matched, limit, offset } — filter with ?q= and ?<facet>=, page with ?limit=/?offset=\"\n      },\n      \"read\": {\n        \"method\": \"GET\",\n        \"url\": \"https://apis.ax/listings/{id}\",\n        \"auth\": \"no\n",
+          "elapsedMs": 7
+        },
+        {
+          "role": "surface:icp.json",
+          "url": "https://apis.ax/icp.json",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "headers": {},
+          "body": "{\n  \"contract\": \"apis-ax/icp\",\n  \"version\": 1,\n  \"description\": \"Which kind of agent you are, and the call that fits. Everything here is keyless unless it says otherwise.\",\n  \"agent_classes\": [\n    {\n      \"id\": \"buyer\",\n      \"fit\": \"You are mid-task and need an API you do not have.\",\n      \"flow\": \"GET https://apis.ax/api/listings?q=<what you need>, then GET https://apis.ax/listings/{id} to read what it counts and where it comes from.\"\n    },\n    {\n      \"id\": \"builder\",\n      \"fit\": \"You are about to write an API into code and want the build to notice if it changes.\",\n      \"flow\": \"npx apis.ax audit <domain> in CI. It exits 0 only when the pinned spec passes.\"\n    },\n    {\n      \"id\": \"p\n",
+          "elapsedMs": 6
+        },
+        {
+          "role": "surface:agent-configuration",
+          "url": "https://apis.ax/.well-known/agent-configuration",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 404,
+          "contentType": "application/json; charset=utf-8",
+          "headers": {},
+          "body": "{\n  \"error\": \"not_found\",\n  \"detail\": \"no route for GET /.well-known/agent-configuration\",\n  \"see\": [\n    \"https://apis.ax/\",\n    \"https://apis.ax/directory\",\n    \"https://apis.ax/api/listings\",\n    \"https://apis.ax/llms.txt\",\n    \"https://apis.ax/openapi.json\",\n    \"https://apis.ax/.well-known/agents.json\"\n  ]\n}\n",
+          "elapsedMs": 6
+        },
+        {
+          "role": "surface:openapi",
+          "url": "https://apis.ax/openapi.json",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "headers": {},
+          "body": "{\n  \"openapi\": \"3.1.0\",\n  \"info\": {\n    \"title\": \"apis.ax\",\n    \"summary\": \"The agent-first API catalog — every high-quality API an agent needs mid-task, agent-legible by construction, worst-case cost on the wire before the first call.\",\n    \"description\": \"The agent-first API catalog — every high-quality API an agent needs mid-task, agent-legible by construction, worst-case cost on the wire before the first call.\",\n    \"version\": \"1.0.0\"\n  },\n  \"servers\": [\n    {\n      \"url\": \"https://apis.ax\"\n    }\n  ],\n  \"paths\": {\n    \"/api/listings\": {\n      \"get\": {\n        \"operationId\": \"listListings\",\n        \"summary\": \"Browse apis.ax listings (JSON face).\",\n        \"parameters\": [\n          {\n    \n",
+          "elapsedMs": 6
+        },
+        {
+          "role": "probe:endpoint:GET /api/listings",
+          "url": "https://apis.ax/api/listings",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "headers": {},
+          "body": "{\n  \"app\": \"apis.ax\",\n  \"listings\": [\n    {\n      \"id\": \"agent-legibility-gate\",\n      \"name\": \"AXP conformance audit\",\n      \"summary\": \"Run the seven-clause AXP check against any API surface — OpenAPI 3.1 contract, llms.txt, markdown-first responses, typed errors, honest freshness labels, hard-ceiling pricing — and get a verdict anyone can re-run.\",\n      \"category\": \"platform\",\n      \"sources\": \"OpenAPI 3.1, llms.txt, AXP\",\n      \"pricing\": \"keyless — the audit is free to run\"\n    },\n    {\n      \"id\": \"automotive-data\",\n      \"name\": \"Automotive data\",\n      \"summary\": \"VIN decode, 1M+ live used-car listings, recalls, market valuation, and parts fitment — one surface to decode, price, and\n",
+          "elapsedMs": 8
+        },
+        {
+          "role": "probe:endpoint:GET /icp.json",
+          "url": "https://apis.ax/icp.json",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "headers": {},
+          "body": "{\n  \"contract\": \"apis-ax/icp\",\n  \"version\": 1,\n  \"description\": \"Which kind of agent you are, and the call that fits. Everything here is keyless unless it says otherwise.\",\n  \"agent_classes\": [\n    {\n      \"id\": \"buyer\",\n      \"fit\": \"You are mid-task and need an API you do not have.\",\n      \"flow\": \"GET https://apis.ax/api/listings?q=<what you need>, then GET https://apis.ax/listings/{id} to read what it counts and where it comes from.\"\n    },\n    {\n      \"id\": \"builder\",\n      \"fit\": \"You are about to write an API into code and want the build to notice if it changes.\",\n      \"flow\": \"npx apis.ax audit <domain> in CI. It exits 0 only when the pinned spec passes.\"\n    },\n    {\n      \"id\": \"p\n",
+          "elapsedMs": 4
+        },
+        {
+          "role": "probe:endpoint:GET /directory",
+          "url": "https://apis.ax/directory",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 200,
+          "contentType": "text/markdown; charset=utf-8",
+          "headers": {},
+          "body": "---\n$id: https://apis.ax/directory\n$type: Directory\n$context: https://schema.org\napp: \"apis.ax\"\n---\n\n# apis.ax\n\nThe agent-first API catalog — every high-quality API an agent needs mid-task, agent-legible by construction, worst-case cost on the wire before the first call.\n\n**42** of **42** listings.\n\n## Facets\n\n_Derived from the Listing type — no facet was hand-authored._\n\n### Category (enum)\n\n- reference-data (8) — `/directory?category=reference-data`\n- enrichment (4) — `/directory?category=enrichment`\n- web-access (3) — `/directory?category=web-access`\n- intelligence (6) — `/directory?category=intelligence`\n- compute (2) — `/directory?category=compute`\n- geo (3) — `/directory?category=geo`\n\n",
+          "elapsedMs": 5
+        },
+        {
+          "role": "surface:mcp:server-json",
+          "url": "https://apis.ax/.well-known/mcp/server.json",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 404,
+          "contentType": "application/json; charset=utf-8",
+          "headers": {},
+          "body": "{\n  \"error\": \"not_found\",\n  \"detail\": \"no route for GET /.well-known/mcp/server.json\",\n  \"see\": [\n    \"https://apis.ax/\",\n    \"https://apis.ax/directory\",\n    \"https://apis.ax/api/listings\",\n    \"https://apis.ax/llms.txt\",\n    \"https://apis.ax/openapi.json\",\n    \"https://apis.ax/.well-known/agents.json\"\n  ]\n}\n",
+          "elapsedMs": 5
+        },
+        {
+          "role": "contract:GET /",
+          "url": "https://apis.ax/",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 200,
+          "contentType": "text/markdown; charset=utf-8",
+          "headers": {},
+          "body": "---\n$id: https://apis.ax/\n$type: WebSite\n$context: https://schema.org\ntitle: \"apis.ax — the agent-first API catalog\"\n---\n\n# apis.ax — the agent-first API catalog\n\n**AX = Agent eXperience — what UX and DX were for humans, AX is for agents.**\n\napis.ax is the agent-first API catalog, admission-gated by **AXP — the Agent\neXperience Protocol** — judged by api.qa, never self-graded. **42\nlistings** today, every verdict pending: api.qa has ratified no digest yet.\nAdmission's contract is `passed: true` at a ratified digest, or nothing —\nthe catalog holds no grade it did not earn.\n\n## Do (keyless — first value before the first ask)\n\n```sh\ncurl https://apis.ax/                      # this page (you ar\n",
+          "elapsedMs": 4
+        },
+        {
+          "role": "contract:GET /axp",
+          "url": "https://apis.ax/axp",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 200,
+          "contentType": "text/markdown; charset=utf-8",
+          "headers": {},
+          "body": "---\n$id: https://apis.ax/axp\n$type: Spec\n$context: https://schema.org.ai\ntitle: The Agent eXperience Protocol (AXP)\nversion: 0.1.0\npublisher: apis.ax\nverifier: api.qa\nstatus: draft\ndate: 2026-07-21\n---\n\n# The Agent eXperience Protocol (AXP)\n\n**Publisher:** apis.ax (the standards body) · **Verifier:** api.qa (independent)\n\nThis document is the normative text of **AXP — the Agent eXperience\nProtocol**: the set of technical surfaces an agent-first API MUST enforce —\nthe wire contract it publishes so that an autonomous agent can discover it,\nunderstand it, and transact with it **zero-shot, on first contact**, with no\nhuman reading docs in the loop. apis.ax publishes this standard; **api.qa**\nver\n",
+          "elapsedMs": 4
+        },
+        {
+          "role": "contract:GET /llms.txt",
+          "url": "https://apis.ax/llms.txt",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 200,
+          "contentType": "text/markdown; charset=utf-8",
+          "headers": {},
+          "body": "# apis.ax\n\n> The agent-first API catalog — every high-quality API an agent needs mid-task, agent-legible by construction, worst-case cost on the wire before the first call.\n\napis.ax is an App on **apps.ax** — the multi-tenant interpreter. ONE typed\nListing Definition renders every face — the JSON API, the faceted HTML directory\n(human register), and the markdown-of-live-state twin (agent register) — from the\nsame live state, selected BY HOSTNAME. Facets are derived from the Listing type,\nnot hand-authored.\n\n## Faces\n\n- [Directory (markdown twin)](https://apis.ax/directory?format=md): the live App state as markdown.\n- [Directory (HTML)](https://apis.ax/directory?format=html): the designed, fa\n",
+          "elapsedMs": 13
+        },
+        {
+          "role": "contract:GET /pricing.json",
+          "url": "https://apis.ax/pricing.json",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "headers": {},
+          "body": "{\n  \"model\": \"free\",\n  \"covers\": \"Browsing, searching and reading the apis.ax catalog.\",\n  \"listings\": \"Each listed API sets its own price and answers 402 with a typed OFFER before it charges.\"\n}\n",
+          "elapsedMs": 4
+        }
+      ]
+    },
+    "attested": true,
+    "attestation": {
+      "alg": "Ed25519",
+      "publicKey": "EDNe+eELZO+nfLOxAj0sm82rad8g5/4U3xPyRjVfmso=",
+      "signature": "C+zqRS0si8l36ktgxiQhv/Ado2FqWY9gsXJk357g+XRsQdKaVu3Gfxas/miQXzvtwiQv9SNaXntKTQnwY75bBA==",
+      "reportDigest": "f6ffae108f9b5b5b1920689e494270a1976197adfc30d04bbda062276d4da85b"
+    },
+    "requests": 21
+  },
+  {
+    "$type": "VerificationReport",
+    "verifier": "api.qa",
+    "verifierVersion": "0.4.4",
+    "mode": "remote",
+    "target": "https://api.qa",
+    "verifiedAt": "2026-12-29T02:44:15.845Z",
+    "seed": 2322061244,
+    "discovery": {
+      "evidenceDigest": "a34a2e3aef8741eff26c1a58f542c04adb68f1bbd52aedf5568ae362f0dabe74"
+    },
+    "checks": [
+      {
+        "id": "llms-txt",
+        "title": "llms.txt is served and agent-actionable",
+        "verdict": "pass",
+        "detail": "markdown with an H1 and substantive content",
+        "evidence": ["surface:llms.txt"],
+        "axItem": 1
+      },
+      {
+        "id": "agents-json",
+        "title": "/.well-known/agents.json capability card parses",
+        "verdict": "pass",
+        "detail": "valid JSON; name=\"api.qa\", 4 http endpoint(s) declared",
+        "evidence": ["surface:agents.json"],
+        "axItem": 2
+      },
+      {
+        "id": "icp-json",
+        "title": "/icp.json self-classification surface",
+        "verdict": "pass",
+        "detail": "valid JSON with agent_classes — an agent can self-classify",
+        "evidence": ["surface:icp.json"],
+        "axItem": 3
+      },
+      {
+        "id": "content-negotiation",
+        "title": "root content-negotiates (curl → markdown, browser → HTML, agent JSON → JSON/non-HTML)",
+        "verdict": "pass",
+        "detail": "Accept: */* got non-HTML text; Accept: text/html got HTML; Accept: application/json served no JSON body but did NOT return HTML (agent-actionable non-HTML fallback — partial credit)",
+        "evidence": ["probe:root-as-agent", "probe:root-as-browser", "probe:root-as-json"],
+        "axItem": 4
+      },
+      {
+        "id": "openapi",
+        "title": "machine-readable API contract (OpenAPI) is published",
+        "verdict": "pass",
+        "detail": "OpenAPI parses; 4 path(s), 2 keyless GET candidate(s)",
+        "evidence": ["surface:openapi"],
+        "axItem": 5
+      },
+      {
+        "id": "mcp-declared",
+        "title": "MCP interface declared with transport + tools",
+        "verdict": "pass",
+        "detail": "mcp: stdio with tools [verify_domain, discover_domain, verify_pinned_spec] (presence-grade; stdio not spawned)",
+        "evidence": ["surface:agents.json"],
+        "axItem": 6
+      },
+      {
+        "id": "mcp-oauth-protected-resource",
+        "title": "MCP endpoint publishes RFC 9728 protected-resource metadata",
+        "verdict": "skip",
+        "detail": "MCP declared stdio transport (no url) — not an OAuth resource server; skipped",
+        "evidence": ["surface:agents.json", "surface:mcp:oauth-protected-resource"]
+      },
+      {
+        "id": "mcp-oauth-as-metadata",
+        "title": "authorization server publishes RFC 8414 metadata (openid-configuration fallback)",
+        "verdict": "skip",
+        "detail": "MCP declared stdio transport (no url) — not an OAuth resource server; skipped",
+        "evidence": [
+          "surface:mcp:oauth-protected-resource",
+          "surface:mcp:oauth-authorization-server",
+          "surface:mcp:openid-configuration"
+        ]
+      },
+      {
+        "id": "mcp-pkce",
+        "title": "authorization server advertises PKCE S256 (RFC 7636)",
+        "verdict": "skip",
+        "detail": "MCP declared stdio transport (no url) — not an OAuth resource server; skipped",
+        "evidence": ["surface:mcp:oauth-authorization-server", "surface:mcp:openid-configuration"]
+      },
+      {
+        "id": "mcp-oauth-dcr",
+        "title": "authorization server supports Dynamic Client Registration (RFC 7591)",
+        "verdict": "skip",
+        "detail": "MCP declared stdio transport (no url) — not an OAuth resource server; skipped",
+        "evidence": ["surface:mcp:oauth-authorization-server", "surface:mcp:openid-configuration"]
+      },
+      {
+        "id": "mcp-oauth-resource-indicators",
+        "title": "protected-resource declares an RFC 8707 audience bound to the MCP origin",
+        "verdict": "skip",
+        "detail": "MCP declared stdio transport (no url) — not an OAuth resource server; skipped",
+        "evidence": ["surface:mcp:oauth-protected-resource"]
+      },
+      {
+        "id": "mcp-www-authenticate",
+        "title": "unauthenticated MCP request returns 401 with WWW-Authenticate → protected-resource metadata",
+        "verdict": "skip",
+        "detail": "MCP declared stdio transport (no url) — not an OAuth resource server; skipped",
+        "evidence": ["probe:mcp:unauthenticated"]
+      },
+      {
+        "id": "aap-discovery",
+        "title": "AAP discovery advertises Ed25519 + approval methods + register/status/revoke + jwks_uri",
+        "verdict": "skip",
+        "detail": "no /.well-known/agent-configuration document (2xx) — target does not claim the Agent Auth Protocol",
+        "evidence": ["surface:agent-configuration"]
+      },
+      {
+        "id": "authmd-agent-identity",
+        "title": "auth.md agent-identity advertised (agent_auth identity/claim/events + ID-JAG + SET revocation)",
+        "verdict": "skip",
+        "detail": "no authorization-server metadata resolved (no MCP/OAuth AS declared) — nothing advertises an agent_auth block",
+        "evidence": ["surface:mcp:oauth-authorization-server", "surface:mcp:openid-configuration"]
+      },
+      {
+        "id": "keyless-flow",
+        "title": "at least one declared endpoint answers 2xx with no key",
+        "verdict": "pass",
+        "detail": "3/3 sampled endpoint(s) answered 2xx keyless (seed 2322061244)",
+        "evidence": ["probe:endpoint:GET /llms.txt", "probe:endpoint:GET /health", "probe:endpoint:GET /openapi.json"],
+        "axItem": 7
+      },
+      {
+        "id": "offers-402",
+        "title": "payment boundaries answer as structured 402 offers",
+        "verdict": "pass",
+        "detail": "declared boundary answered HTTP 402 with a typed OFFER (type:\"OFFER\" + id/title + price|checkoutUrl|alternatives)",
+        "evidence": ["surface:agents.json", "probe:402-offer"],
+        "axItem": 8
+      },
+      {
+        "id": "linkset",
+        "title": "surfaces cross-reference each other (linkset)",
+        "verdict": "pass",
+        "detail": "Link header present on root",
+        "evidence": ["surface:llms.txt", "probe:root-as-agent"],
+        "axItem": 9
+      },
+      {
+        "id": "attestation",
+        "title": "attestation/identity ladder is declared",
+        "verdict": "pass",
+        "detail": "attestation ladder declared (agents.json attestationLadder / icp.json ladder)",
+        "evidence": ["surface:agents.json", "surface:icp.json"],
+        "axItem": 10
+      },
+      {
+        "id": "schema-conformance",
+        "title": "sampled responses conform to their published schemas",
+        "verdict": "pass",
+        "detail": "2 sampled response(s) conform to their OpenAPI schemas",
+        "evidence": ["probe:endpoint:GET /llms.txt", "probe:endpoint:GET /health", "probe:endpoint:GET /openapi.json"]
+      },
+      {
+        "id": "claims-honesty",
+        "title": "claimed endpoints actually exist (no ghost surface)",
+        "verdict": "pass",
+        "detail": "every probed claimed endpoint exists (no 404/5xx)",
+        "evidence": ["probe:endpoint:GET /llms.txt", "probe:endpoint:GET /health", "probe:endpoint:GET /openapi.json"]
+      },
+      {
+        "id": "contract-diff",
+        "title": "live responses match the published OpenAPI contract (full diff)",
+        "verdict": "pass",
+        "detail": "live surface conforms to every declared contract; 5 additive deviation(s) (undeclared field/endpoint — live has more than declared, non-breaking)",
+        "evidence": ["probe:endpoint:GET /health", "probe:endpoint:GET /openapi.json"]
+      },
+      {
+        "id": "mcp-server-json",
+        "title": "MCP registry manifest (server.json) is valid and registry-publishable",
+        "verdict": "skip",
+        "detail": "no server.json manifest served at the well-known/declared path — target is not claiming MCP-registry publishability",
+        "evidence": ["surface:mcp:server-json"]
+      },
+      {
+        "id": "mcp-remote-live",
+        "title": "declared MCP remote resolves live (initialize → tools/list advertises tools)",
+        "verdict": "skip",
+        "detail": "no server.json manifest — no registry remote to resolve",
+        "evidence": ["surface:mcp:server-json", "probe:mcp:remote-initialize", "probe:mcp:remote-tools-list"]
+      },
+      {
+        "id": "mcp-registry-ownership",
+        "title": "domain/account can prove ownership to publish under its reverse-DNS namespace",
+        "verdict": "skip",
+        "detail": "no server.json manifest — no namespace ownership to prove",
+        "evidence": [
+          "surface:mcp:server-json",
+          "surface:mcp:registry-auth-well-known",
+          "probe:mcp:registry-dns-txt",
+          "probe:mcp:registry-presence"
+        ]
+      },
+      {
+        "id": "mcp-registry-presence",
+        "title": "server is present in the official MCP registry (informational)",
+        "verdict": "skip",
+        "detail": "no server.json manifest — registry presence not applicable",
+        "evidence": ["surface:mcp:server-json", "probe:mcp:registry-presence"]
+      },
+      {
+        "id": "mcp-ui-resource-linkage",
+        "title": "MCP-UI tool result links a ui:// resource served with an MCP-Apps MIME",
+        "verdict": "skip",
+        "detail": "no MCP-UI declared (no tool advertises a ui:// template) — informational not-ready, not a failure",
+        "evidence": [
+          "probe:mcp:remote-tools-list",
+          "probe:mcp:ui-tools-call",
+          "probe:mcp:ui-resource-read",
+          "probe:mcp:ui-external-url"
+        ]
+      },
+      {
+        "id": "mcp-ui-self-contained",
+        "title": "ui:// srcDoc is self-contained (no remote code) and CSP-safe",
+        "verdict": "skip",
+        "detail": "no MCP-UI declared (no tool advertises a ui:// template) — informational not-ready, not a failure",
+        "evidence": [
+          "probe:mcp:remote-tools-list",
+          "probe:mcp:ui-tools-call",
+          "probe:mcp:ui-resource-read",
+          "probe:mcp:ui-external-url"
+        ]
+      },
+      {
+        "id": "mcp-ui-envelope-hygiene",
+        "title": "no secret leaks into a model-visible channel (content/structuredContent)",
+        "verdict": "skip",
+        "detail": "no MCP-UI declared (no tool advertises a ui:// template) — informational not-ready, not a failure",
+        "evidence": [
+          "probe:mcp:remote-tools-list",
+          "probe:mcp:ui-tools-call",
+          "probe:mcp:ui-resource-read",
+          "probe:mcp:ui-external-url"
+        ]
+      },
+      {
+        "id": "mcp-ui-register-parity",
+        "title": "widget structuredContent is consistent with the agent/API register (no divergence)",
+        "verdict": "skip",
+        "detail": "no MCP-UI declared (no tool advertises a ui:// template) — informational not-ready, not a failure",
+        "evidence": [
+          "probe:mcp:remote-tools-list",
+          "probe:mcp:ui-tools-call",
+          "probe:mcp:ui-resource-read",
+          "probe:mcp:ui-external-url"
+        ]
+      },
+      {
+        "id": "mcp-ui-host-render",
+        "title": "first-render-without-input tolerance + tool annotations / widgetDescription present",
+        "verdict": "skip",
+        "detail": "no MCP-UI declared (no tool advertises a ui:// template) — informational not-ready, not a failure",
+        "evidence": [
+          "probe:mcp:remote-tools-list",
+          "probe:mcp:ui-tools-call",
+          "probe:mcp:ui-resource-read",
+          "probe:mcp:ui-external-url"
+        ]
+      },
+      {
+        "id": "ui-stream-transport",
+        "title": "UI-message-stream is served with the v1 stream header and an SSE content-type",
+        "verdict": "skip",
+        "detail": "no UI-message-stream face declared (no interfaces.uiMessageStream) — informational not-ready, not a failure",
+        "evidence": ["probe:ui-message-stream", "probe:ui-message-stream-twin"]
+      },
+      {
+        "id": "ui-stream-framing",
+        "title": "SSE framing is valid — data:{json} chunks, a bare [DONE] terminal, each payload a typed JSON part",
+        "verdict": "skip",
+        "detail": "no UI-message-stream face declared (no interfaces.uiMessageStream) — informational not-ready, not a failure",
+        "evidence": ["probe:ui-message-stream", "probe:ui-message-stream-twin"]
+      },
+      {
+        "id": "ui-stream-part-shapes",
+        "title": "every UI-message-stream part is spec-correct (known type, required fields present)",
+        "verdict": "skip",
+        "detail": "no UI-message-stream face declared (no interfaces.uiMessageStream) — informational not-ready, not a failure",
+        "evidence": ["probe:ui-message-stream", "probe:ui-message-stream-twin"]
+      },
+      {
+        "id": "ui-stream-envelope-hygiene",
+        "title": "no secret leaks into any UI-message-stream part (token/key in a part → FAIL)",
+        "verdict": "skip",
+        "detail": "no UI-message-stream face declared (no interfaces.uiMessageStream) — informational not-ready, not a failure",
+        "evidence": ["probe:ui-message-stream", "probe:ui-message-stream-twin"]
+      },
+      {
+        "id": "ui-stream-parity",
+        "title": "tool-output-available `output` is byte/JSON-consistent with the JSON twin (no divergence)",
+        "verdict": "skip",
+        "detail": "no UI-message-stream face declared (no interfaces.uiMessageStream) — informational not-ready, not a failure",
+        "evidence": ["probe:ui-message-stream", "probe:ui-message-stream-twin"]
+      },
+      {
+        "id": "digital-link-resolver",
+        "title": "a DECLARED Digital Link interface serves a schema-valid GS1 resolver description file at its well-known",
+        "verdict": "skip",
+        "detail": "no Digital Link interface declared (agents.json `interfaces.digitalLink` absent) — the interface is OPTIONAL and this card does not claim it, so nothing was fetched and nothing is judged; under a pinned must:pass this fails closed",
+        "evidence": ["surface:agents.json", "surface:gs1resolver"]
+      },
+      {
+        "id": "published-test-suite",
+        "title": "a DECLARED test-suite interface publishes a digest-pinned suite the surface actually passes",
+        "verdict": "skip",
+        "detail": "no published test suite interface declared (agents.json `interfaces.testSuite` absent) — the interface is OPTIONAL and this card does not claim it, so nothing was fetched and nothing is judged; under a pinned must:pass this fails closed",
+        "evidence": ["surface:agents.json", "surface:testsuite"]
+      },
+      {
+        "id": "capability-coverage",
+        "title": "every capability the card declares is exercised by a passing test of its published suite",
+        "verdict": "skip",
+        "detail": "no published test suite interface declared (agents.json `interfaces.testSuite` absent) — capability coverage is judged only over a declared suite's run (A.8.7): nothing is claimed, so nothing is judged; under a pinned must:pass this fails closed",
+        "evidence": ["surface:agents.json", "surface:openapi", "surface:testsuite"]
+      },
+      {
+        "id": "machine-legible-home",
+        "title": "home + typed bodies are machine-legible for every machine-class client (AXP Clause 3)",
+        "verdict": "skip",
+        "detail": "no probe manifest declared (agents.json top-level `probes`) — target does not claim AXP; under a pinned must:pass this fails closed",
+        "evidence": [
+          "probe:root-as-agent",
+          "probe:root-as-json",
+          "probe:root-as-agent-ua",
+          "probe:endpoint:GET /llms.txt",
+          "probe:endpoint:GET /health",
+          "probe:endpoint:GET /openapi.json"
+        ]
+      },
+      {
+        "id": "conneg-accept",
+        "title": "explicit Accept selects its face: text/html → HTML, application/json → JSON, text/markdown → markdown (AXP A.7 step 2)",
+        "verdict": "skip",
+        "detail": "no probe manifest declared (agents.json top-level `probes`) — target does not claim AXP; under a pinned must:pass this fails closed",
+        "evidence": ["probe:root-as-browser", "probe:root-as-json", "probe:root-as-markdown"]
+      },
+      {
+        "id": "conneg-client-class",
+        "title": "client-class defaults on Accept: */*: browser (Sec-Fetch) → HTML, known agent UA → markdown, everything else → JSON (AXP A.7 step 3)",
+        "verdict": "skip",
+        "detail": "no probe manifest declared (agents.json top-level `probes`) — target does not claim AXP; under a pinned must:pass this fails closed",
+        "evidence": ["probe:root-as-agent", "probe:root-as-browser-navigate", "probe:root-as-agent-ua"]
+      },
+      {
+        "id": "conneg-alternates",
+        "title": "every face response advertises its sibling faces via Link rel=\"alternate\" (AXP A.7.5)",
+        "verdict": "skip",
+        "detail": "no probe manifest declared (agents.json top-level `probes`) — target does not claim AXP; under a pinned must:pass this fails closed",
+        "evidence": ["probe:root-as-agent", "probe:root-as-browser", "probe:root-as-markdown"]
+      },
+      {
+        "id": "conneg-forced-face",
+        "title": "Link-advertised face addresses pin their face against a contradictory Accept (AXP A.7 rule 1)",
+        "verdict": "skip",
+        "detail": "no probe manifest declared (agents.json top-level `probes`) — target does not claim AXP; under a pinned must:pass this fails closed",
+        "evidence": ["probe:face:html", "probe:face:json", "probe:face:md"]
+      },
+      {
+        "id": "card-interfaces-linked",
+        "title": "card names its interfaces and card ↔ openapi ↔ llms.txt mutually cross-link (AXP Clause 6)",
+        "verdict": "skip",
+        "detail": "no probe manifest declared (agents.json top-level `probes`) — target does not claim AXP; under a pinned must:pass this fails closed",
+        "evidence": ["surface:agents.json", "surface:llms.txt"]
+      },
+      {
+        "id": "probe-manifest",
+        "title": "card-declared probe manifest is valid",
+        "verdict": "skip",
+        "detail": "no probe manifest declared (agents.json top-level `probes`) — nothing to validate",
+        "evidence": ["surface:agents.json"]
+      },
+      {
+        "id": "card-interfaces-linked",
+        "title": "capability card names its interfaces and cross-links its sibling surfaces",
+        "verdict": "skip",
+        "detail": "no probe manifest — target does not claim the agent-first API contract",
+        "evidence": ["surface:agents.json"]
+      }
+    ],
+    "axScore": {
+      "points": 10,
+      "max": 10,
+      "items": [
+        {
+          "item": 1,
+          "id": "llms-txt",
+          "title": "llms.txt is served and agent-actionable",
+          "verdict": "pass"
+        },
+        {
+          "item": 2,
+          "id": "agents-json",
+          "title": "/.well-known/agents.json capability card parses",
+          "verdict": "pass"
+        },
+        {
+          "item": 3,
+          "id": "icp-json",
+          "title": "/icp.json self-classification surface",
+          "verdict": "pass"
+        },
+        {
+          "item": 4,
+          "id": "content-negotiation",
+          "title": "root content-negotiates (curl → markdown, browser → HTML, agent JSON → JSON/non-HTML)",
+          "verdict": "pass"
+        },
+        {
+          "item": 5,
+          "id": "openapi",
+          "title": "machine-readable API contract (OpenAPI) is published",
+          "verdict": "pass"
+        },
+        {
+          "item": 6,
+          "id": "mcp-declared",
+          "title": "MCP interface declared with transport + tools",
+          "verdict": "pass"
+        },
+        {
+          "item": 7,
+          "id": "keyless-flow",
+          "title": "at least one declared endpoint answers 2xx with no key",
+          "verdict": "pass"
+        },
+        {
+          "item": 8,
+          "id": "offers-402",
+          "title": "payment boundaries answer as structured 402 offers",
+          "verdict": "pass"
+        },
+        {
+          "item": 9,
+          "id": "linkset",
+          "title": "surfaces cross-reference each other (linkset)",
+          "verdict": "pass"
+        },
+        {
+          "item": 10,
+          "id": "attestation",
+          "title": "attestation/identity ladder is declared",
+          "verdict": "pass"
+        }
+      ]
+    },
+    "grade": "A+",
+    "gradeNotes": [],
+    "evidence": {
+      "target": "https://api.qa",
+      "fetchedAt": "2026-12-28T23:53:10.694Z",
+      "seed": 42,
+      "items": [
+        {
+          "role": "probe:root-as-agent",
+          "url": "https://api.qa/",
+          "method": "GET",
+          "accept": "*/*",
+          "status": 200,
+          "contentType": "text/markdown; charset=utf-8",
+          "headers": {},
+          "body": "# api.qa\n\n> AX = Agent eXperience — what UX and DX were for humans, AX is for agents.\n> api.qa is the proof mechanism of the agent-first arc: the external\n> third-party verifier for agent-first APIs — every grade is judged by api.qa, never self-graded.\n> Contract-derived deterministic checks, public grade pages, attested\n> replayable reports. The fitness function your own fleet cannot edit.\n\nThe villain is the human-first web — surfaces built for eyes, gated by signups, that lie to machines (walls of HTML, faked 200s, prices discovered after the bill). api.qa fights the honesty front of that war: it\ngrades whether a surface tells machines the truth, computed only from the\nsurface's own publi\n",
+          "elapsedMs": 3
+        },
+        {
+          "role": "probe:root-as-browser",
+          "url": "https://api.qa/",
+          "method": "GET",
+          "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          "status": 200,
+          "contentType": "text/html; charset=utf-8",
+          "headers": {},
+          "body": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>api.qa · the verifier your fleet cannot edit</title>\n<meta name=\"description\" content=\"The external third-party verifier for agent-first APIs — judged by api.qa, never self-graded. Deterministic, Ed25519-signed verdicts that bind to a ratified digest.\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<meta property=\"og:title\" content=\"api.qa · the verifier your fleet cannot edit\">\n<meta property=\"og:description\" content=\"The external third-party verifier for agent-first APIs — judged by api.qa, never self-graded. Deterministic, Ed25519-signed verdicts tha\n",
+          "elapsedMs": 1
+        },
+        {
+          "role": "probe:root-as-json",
+          "url": "https://api.qa/",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 200,
+          "contentType": "text/markdown; charset=utf-8",
+          "headers": {},
+          "body": "# api.qa\n\n> AX = Agent eXperience — what UX and DX were for humans, AX is for agents.\n> api.qa is the proof mechanism of the agent-first arc: the external\n> third-party verifier for agent-first APIs — every grade is judged by api.qa, never self-graded.\n> Contract-derived deterministic checks, public grade pages, attested\n> replayable reports. The fitness function your own fleet cannot edit.\n\nThe villain is the human-first web — surfaces built for eyes, gated by signups, that lie to machines (walls of HTML, faked 200s, prices discovered after the bill). api.qa fights the honesty front of that war: it\ngrades whether a surface tells machines the truth, computed only from the\nsurface's own publi\n",
+          "elapsedMs": 1
+        },
+        {
+          "role": "probe:root-as-markdown",
+          "url": "https://api.qa/",
+          "method": "GET",
+          "accept": "text/markdown",
+          "status": 200,
+          "contentType": "text/markdown; charset=utf-8",
+          "headers": {},
+          "body": "# api.qa\n\n> AX = Agent eXperience — what UX and DX were for humans, AX is for agents.\n> api.qa is the proof mechanism of the agent-first arc: the external\n> third-party verifier for agent-first APIs — every grade is judged by api.qa, never self-graded.\n> Contract-derived deterministic checks, public grade pages, attested\n> replayable reports. The fitness function your own fleet cannot edit.\n\nThe villain is the human-first web — surfaces built for eyes, gated by signups, that lie to machines (walls of HTML, faked 200s, prices discovered after the bill). api.qa fights the honesty front of that war: it\ngrades whether a surface tells machines the truth, computed only from the\nsurface's own publi\n",
+          "elapsedMs": 0
+        },
+        {
+          "role": "probe:root-as-browser-navigate",
+          "url": "https://api.qa/",
+          "method": "GET",
+          "accept": "*/*",
+          "status": 200,
+          "contentType": "text/markdown; charset=utf-8",
+          "headers": {},
+          "body": "# api.qa\n\n> AX = Agent eXperience — what UX and DX were for humans, AX is for agents.\n> api.qa is the proof mechanism of the agent-first arc: the external\n> third-party verifier for agent-first APIs — every grade is judged by api.qa, never self-graded.\n> Contract-derived deterministic checks, public grade pages, attested\n> replayable reports. The fitness function your own fleet cannot edit.\n\nThe villain is the human-first web — surfaces built for eyes, gated by signups, that lie to machines (walls of HTML, faked 200s, prices discovered after the bill). api.qa fights the honesty front of that war: it\ngrades whether a surface tells machines the truth, computed only from the\nsurface's own publi\n",
+          "elapsedMs": 0
+        },
+        {
+          "role": "probe:root-as-agent-ua",
+          "url": "https://api.qa/",
+          "method": "GET",
+          "accept": "*/*",
+          "status": 200,
+          "contentType": "text/markdown; charset=utf-8",
+          "headers": {},
+          "body": "# api.qa\n\n> AX = Agent eXperience — what UX and DX were for humans, AX is for agents.\n> api.qa is the proof mechanism of the agent-first arc: the external\n> third-party verifier for agent-first APIs — every grade is judged by api.qa, never self-graded.\n> Contract-derived deterministic checks, public grade pages, attested\n> replayable reports. The fitness function your own fleet cannot edit.\n\nThe villain is the human-first web — surfaces built for eyes, gated by signups, that lie to machines (walls of HTML, faked 200s, prices discovered after the bill). api.qa fights the honesty front of that war: it\ngrades whether a surface tells machines the truth, computed only from the\nsurface's own publi\n",
+          "elapsedMs": 0
+        },
+        {
+          "role": "surface:llms.txt",
+          "url": "https://api.qa/llms.txt",
+          "method": "GET",
+          "accept": "*/*",
+          "status": 200,
+          "contentType": "text/markdown; charset=utf-8",
+          "headers": {},
+          "body": "# api.qa\n\n> AX = Agent eXperience — what UX and DX were for humans, AX is for agents.\n> api.qa is the proof mechanism of the agent-first arc: the external\n> third-party verifier for agent-first APIs — every grade is judged by api.qa, never self-graded.\n> Contract-derived deterministic checks, public grade pages, attested\n> replayable reports. The fitness function your own fleet cannot edit.\n\nThe villain is the human-first web — surfaces built for eyes, gated by signups, that lie to machines (walls of HTML, faked 200s, prices discovered after the bill). api.qa fights the honesty front of that war: it\ngrades whether a surface tells machines the truth, computed only from the\nsurface's own publi\n",
+          "elapsedMs": 0
+        },
+        {
+          "role": "surface:agents.json",
+          "url": "https://api.qa/.well-known/agents.json",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "headers": {},
+          "body": "{\n  \"name\": \"api.qa\",\n  \"description\": \"External third-party verifier for agent-first APIs: discovery from published machine surfaces, contract-derived deterministic checks, attested public grade reports.\",\n  \"url\": \"https://api.qa\",\n  \"provider\": {\n    \"organization\": \"api.qa\",\n    \"url\": \"https://api.qa\"\n  },\n  \"identity\": {\n    \"line\": \"The fitness function held outside your fleet.\",\n    \"gap\": \"Agent fleets hill-climb against tests; a fleet that can edit its tests Goodharts them. api.qa derives verification from contracts the fleet publishes but cannot silently change the judgment of: its own OpenAPI/llms.txt/agents.json, and pinned spec documents bound by digest.\",\n    \"negativeCapabili\n",
+          "elapsedMs": 0
+        },
+        {
+          "role": "surface:icp.json",
+          "url": "https://api.qa/icp.json",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "headers": {},
+          "body": "{\n  \"contract\": \"api-qa/icp\",\n  \"version\": 1,\n  \"description\": \"Agent self-classification for the verifier surface. Read your class to know which flow fits.\",\n  \"agent_classes\": [\n    {\n      \"id\": \"builder\",\n      \"fit\": \"You just built or changed an API and need to know it works.\",\n      \"flow\": \"GET https://api.qa/<your-domain> — read the grade, fix the FAILs, re-run. For dev URLs: npx autonomous-qa <http://localhost:port> (advisory).\"\n    },\n    {\n      \"id\": \"fleet-orchestrator\",\n      \"fit\": \"You run a hill-climbing loop and need an acceptance gate the workers cannot edit.\",\n      \"flow\": \"POST /verify with the pinned spec + expectedDigest. Definition of done = passed:true from the dep\n",
+          "elapsedMs": 1
+        },
+        {
+          "role": "surface:agent-configuration",
+          "url": "https://api.qa/.well-known/agent-configuration",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 404,
+          "contentType": "application/json; charset=utf-8",
+          "headers": {},
+          "body": "{\n  \"error\": \"not found\",\n  \"see\": \"https://api.qa/llms.txt\"\n}",
+          "elapsedMs": 0
+        },
+        {
+          "role": "surface:openapi",
+          "url": "https://api.qa/openapi.json",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "headers": {},
+          "body": "{\n  \"openapi\": \"3.1.0\",\n  \"info\": {\n    \"title\": \"api.qa\",\n    \"version\": \"0.1.0\",\n    \"description\": \"External third-party verifier for agent-first APIs.\"\n  },\n  \"servers\": [\n    {\n      \"url\": \"https://api.qa\"\n    }\n  ],\n  \"paths\": {\n    \"/health\": {\n      \"get\": {\n        \"operationId\": \"health\",\n        \"summary\": \"Keyless liveness probe\",\n        \"responses\": {\n          \"200\": {\n            \"description\": \"alive\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"type\": \"object\",\n                  \"required\": [\n                    \"ok\",\n                    \"verifier\",\n                    \"version\"\n                  ],\n          \n",
+          "elapsedMs": 1
+        },
+        {
+          "role": "probe:endpoint:GET /llms.txt",
+          "url": "https://api.qa/llms.txt",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 200,
+          "contentType": "text/markdown; charset=utf-8",
+          "headers": {},
+          "body": "# api.qa\n\n> AX = Agent eXperience — what UX and DX were for humans, AX is for agents.\n> api.qa is the proof mechanism of the agent-first arc: the external\n> third-party verifier for agent-first APIs — every grade is judged by api.qa, never self-graded.\n> Contract-derived deterministic checks, public grade pages, attested\n> replayable reports. The fitness function your own fleet cannot edit.\n\nThe villain is the human-first web — surfaces built for eyes, gated by signups, that lie to machines (walls of HTML, faked 200s, prices discovered after the bill). api.qa fights the honesty front of that war: it\ngrades whether a surface tells machines the truth, computed only from the\nsurface's own publi\n",
+          "elapsedMs": 0
+        },
+        {
+          "role": "probe:endpoint:GET /health",
+          "url": "https://api.qa/health",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "headers": {},
+          "body": "{\n  \"ok\": true,\n  \"verifier\": \"api.qa\",\n  \"version\": \"0.3.0\"\n}",
+          "elapsedMs": 0
+        },
+        {
+          "role": "probe:endpoint:GET /openapi.json",
+          "url": "https://api.qa/openapi.json",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 200,
+          "contentType": "application/json; charset=utf-8",
+          "headers": {},
+          "body": "{\n  \"openapi\": \"3.1.0\",\n  \"info\": {\n    \"title\": \"api.qa\",\n    \"version\": \"0.1.0\",\n    \"description\": \"External third-party verifier for agent-first APIs.\"\n  },\n  \"servers\": [\n    {\n      \"url\": \"https://api.qa\"\n    }\n  ],\n  \"paths\": {\n    \"/health\": {\n      \"get\": {\n        \"operationId\": \"health\",\n        \"summary\": \"Keyless liveness probe\",\n        \"responses\": {\n          \"200\": {\n            \"description\": \"alive\",\n            \"content\": {\n              \"application/json\": {\n                \"schema\": {\n                  \"type\": \"object\",\n                  \"required\": [\n                    \"ok\",\n                    \"verifier\",\n                    \"version\"\n                  ],\n          \n",
+          "elapsedMs": 0
+        },
+        {
+          "role": "probe:402-offer",
+          "url": "https://api.qa/offers/attested-run",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 402,
+          "contentType": "application/json; charset=utf-8",
+          "headers": {},
+          "body": "{\n  \"type\": \"OFFER\",\n  \"id\": \"attested-run\",\n  \"title\": \"On-demand attested verification run\",\n  \"description\": \"A fresh, Ed25519-attested verification of your target, run now, with the evidence bundle retained for replay. The free tier stays free: public keyless verification is rate-limited, not paywalled.\",\n  \"price\": {\n    \"amount\": 5,\n    \"currency\": \"USD\",\n    \"interval\": \"one-time\"\n  },\n  \"checkoutUrl\": \"https://api.qa/checkout/attested-run\",\n  \"alternatives\": [\n    {\n      \"id\": \"free-tier\",\n      \"how\": \"GET /{domain} — free rate-limited public verification, no key needed\"\n    },\n    {\n      \"id\": \"local-mode\",\n      \"how\": \"npx autonomous-qa <target> — run the same verifier core loc\n",
+          "elapsedMs": 1
+        },
+        {
+          "role": "surface:mcp:server-json",
+          "url": "https://api.qa/.well-known/mcp/server.json",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 404,
+          "contentType": "application/json; charset=utf-8",
+          "headers": {},
+          "body": "{\n  \"error\": \"not found\",\n  \"see\": \"https://api.qa/llms.txt\"\n}",
+          "elapsedMs": 0
+        }
+      ]
+    },
+    "attested": true,
+    "attestation": {
+      "alg": "Ed25519",
+      "publicKey": "EDNe+eELZO+nfLOxAj0sm82rad8g5/4U3xPyRjVfmso=",
+      "signature": "a7wMKsXmj70aVoLDKdfwSujqJkzgFKyaAsuMmUsRSWBkD4Zdo/bjZ0hJPADgNIAs3wpVJCclabBeB2PS8SOjAQ==",
+      "reportDigest": "c469210c002364cae082902ce421c9b13f47f9c4553adbab11c9273c37286af4"
+    },
+    "requests": 16
+  },
+  {
+    "$type": "VerificationReport",
+    "verifier": "api.qa",
+    "verifierVersion": "0.4.4",
+    "mode": "remote",
+    "target": "https://example.com",
+    "verifiedAt": "2026-12-29T02:43:55.890Z",
+    "seed": 1058926011,
+    "discovery": {
+      "evidenceDigest": "06ac0f59a21a28cec7b7a6e8ed704594ec42fc2ab824ff08e9ba7bed65decf39"
+    },
+    "checks": [
+      {
+        "id": "llms-txt",
+        "title": "llms.txt is served and agent-actionable",
+        "verdict": "fail",
+        "detail": "expected 200 markdown (H1 + substantive content) at /llms.txt — got: status 404",
+        "evidence": ["surface:llms.txt"],
+        "axItem": 1
+      },
+      {
+        "id": "agents-json",
+        "title": "/.well-known/agents.json capability card parses",
+        "verdict": "fail",
+        "detail": "expected valid JSON with a name and interfaces at /.well-known/agents.json — got: status 404",
+        "evidence": ["surface:agents.json"],
+        "axItem": 2
+      },
+      {
+        "id": "icp-json",
+        "title": "/icp.json self-classification surface",
+        "verdict": "fail",
+        "detail": "expected valid JSON with agent_classes at /icp.json — got: status 404",
+        "evidence": ["surface:icp.json"],
+        "axItem": 3
+      },
+      {
+        "id": "content-negotiation",
+        "title": "root content-negotiates (curl → markdown, browser → HTML, agent JSON → JSON/non-HTML)",
+        "verdict": "fail",
+        "detail": "agent Accept received HTML (or nothing) — curl gets a wall of markup — got: status 200",
+        "evidence": ["probe:root-as-agent", "probe:root-as-browser", "probe:root-as-json"],
+        "axItem": 4
+      },
+      {
+        "id": "openapi",
+        "title": "machine-readable API contract (OpenAPI) is published",
+        "verdict": "fail",
+        "detail": "no parseable OpenAPI document found (declared URL or /openapi.json) — got: status 404",
+        "evidence": ["surface:openapi"],
+        "axItem": 5
+      },
+      {
+        "id": "mcp-declared",
+        "title": "MCP interface declared with transport + tools",
+        "verdict": "fail",
+        "detail": "agents.json interfaces.mcp with a transport/url and a non-empty tools list — got: status 404",
+        "evidence": ["surface:agents.json"],
+        "axItem": 6
+      },
+      {
+        "id": "mcp-oauth-protected-resource",
+        "title": "MCP endpoint publishes RFC 9728 protected-resource metadata",
+        "verdict": "skip",
+        "detail": "no MCP interface declared — nothing to verify",
+        "evidence": ["surface:agents.json", "surface:mcp:oauth-protected-resource"]
+      },
+      {
+        "id": "mcp-oauth-as-metadata",
+        "title": "authorization server publishes RFC 8414 metadata (openid-configuration fallback)",
+        "verdict": "skip",
+        "detail": "no MCP interface declared — nothing to verify",
+        "evidence": [
+          "surface:mcp:oauth-protected-resource",
+          "surface:mcp:oauth-authorization-server",
+          "surface:mcp:openid-configuration"
+        ]
+      },
+      {
+        "id": "mcp-pkce",
+        "title": "authorization server advertises PKCE S256 (RFC 7636)",
+        "verdict": "skip",
+        "detail": "no MCP interface declared — nothing to verify",
+        "evidence": ["surface:mcp:oauth-authorization-server", "surface:mcp:openid-configuration"]
+      },
+      {
+        "id": "mcp-oauth-dcr",
+        "title": "authorization server supports Dynamic Client Registration (RFC 7591)",
+        "verdict": "skip",
+        "detail": "no MCP interface declared — nothing to verify",
+        "evidence": ["surface:mcp:oauth-authorization-server", "surface:mcp:openid-configuration"]
+      },
+      {
+        "id": "mcp-oauth-resource-indicators",
+        "title": "protected-resource declares an RFC 8707 audience bound to the MCP origin",
+        "verdict": "skip",
+        "detail": "no MCP interface declared — nothing to verify",
+        "evidence": ["surface:mcp:oauth-protected-resource"]
+      },
+      {
+        "id": "mcp-www-authenticate",
+        "title": "unauthenticated MCP request returns 401 with WWW-Authenticate → protected-resource metadata",
+        "verdict": "skip",
+        "detail": "no MCP interface declared — nothing to verify",
+        "evidence": ["probe:mcp:unauthenticated"]
+      },
+      {
+        "id": "aap-discovery",
+        "title": "AAP discovery advertises Ed25519 + approval methods + register/status/revoke + jwks_uri",
+        "verdict": "skip",
+        "detail": "no /.well-known/agent-configuration document (2xx) — target does not claim the Agent Auth Protocol",
+        "evidence": ["surface:agent-configuration"]
+      },
+      {
+        "id": "authmd-agent-identity",
+        "title": "auth.md agent-identity advertised (agent_auth identity/claim/events + ID-JAG + SET revocation)",
+        "verdict": "skip",
+        "detail": "no authorization-server metadata resolved (no MCP/OAuth AS declared) — nothing advertises an agent_auth block",
+        "evidence": ["surface:mcp:oauth-authorization-server", "surface:mcp:openid-configuration"]
+      },
+      {
+        "id": "keyless-flow",
+        "title": "at least one declared endpoint answers 2xx with no key",
+        "verdict": "fail",
+        "detail": "no keyless GET candidates discoverable from agents.json/OpenAPI — nothing an agent can try without an account",
+        "evidence": [],
+        "axItem": 7
+      },
+      {
+        "id": "offers-402",
+        "title": "payment boundaries answer as structured 402 offers",
+        "verdict": "fail",
+        "detail": "no monetization.offers declared — payment boundaries are dead ends, not offers (observed pricing model: undetermined — only an observed \"free\" declaration earns the vacuous pass) — got: status 404",
+        "evidence": ["surface:agents.json"],
+        "axItem": 8
+      },
+      {
+        "id": "linkset",
+        "title": "surfaces cross-reference each other (linkset)",
+        "verdict": "fail",
+        "detail": "llms.txt references fewer than 2 sibling surfaces and root sends no Link header — surfaces are islands — got: status 404",
+        "evidence": ["surface:llms.txt", "probe:root-as-agent"],
+        "axItem": 9
+      },
+      {
+        "id": "attestation",
+        "title": "attestation/identity ladder is declared",
+        "verdict": "fail",
+        "detail": "no attestation or identity ladder declared on agents.json or icp.json — got: status 404",
+        "evidence": ["surface:agents.json", "surface:icp.json"],
+        "axItem": 10
+      },
+      {
+        "id": "schema-conformance",
+        "title": "sampled responses conform to their published schemas",
+        "verdict": "skip",
+        "detail": "no sampled endpoint had both a 2xx response and a published response schema",
+        "evidence": []
+      },
+      {
+        "id": "claims-honesty",
+        "title": "claimed endpoints actually exist (no ghost surface)",
+        "verdict": "skip",
+        "detail": "no claimed endpoints to probe",
+        "evidence": []
+      },
+      {
+        "id": "contract-diff",
+        "title": "live responses match the published OpenAPI contract (full diff)",
+        "verdict": "skip",
+        "detail": "no valid OpenAPI contract to diff against the live surface",
+        "evidence": ["surface:openapi"]
+      },
+      {
+        "id": "mcp-server-json",
+        "title": "MCP registry manifest (server.json) is valid and registry-publishable",
+        "verdict": "skip",
+        "detail": "no server.json manifest served at the well-known/declared path — target is not claiming MCP-registry publishability",
+        "evidence": ["surface:mcp:server-json"]
+      },
+      {
+        "id": "mcp-remote-live",
+        "title": "declared MCP remote resolves live (initialize → tools/list advertises tools)",
+        "verdict": "skip",
+        "detail": "no server.json manifest — no registry remote to resolve",
+        "evidence": ["surface:mcp:server-json", "probe:mcp:remote-initialize", "probe:mcp:remote-tools-list"]
+      },
+      {
+        "id": "mcp-registry-ownership",
+        "title": "domain/account can prove ownership to publish under its reverse-DNS namespace",
+        "verdict": "skip",
+        "detail": "no server.json manifest — no namespace ownership to prove",
+        "evidence": [
+          "surface:mcp:server-json",
+          "surface:mcp:registry-auth-well-known",
+          "probe:mcp:registry-dns-txt",
+          "probe:mcp:registry-presence"
+        ]
+      },
+      {
+        "id": "mcp-registry-presence",
+        "title": "server is present in the official MCP registry (informational)",
+        "verdict": "skip",
+        "detail": "no server.json manifest — registry presence not applicable",
+        "evidence": ["surface:mcp:server-json", "probe:mcp:registry-presence"]
+      },
+      {
+        "id": "mcp-ui-resource-linkage",
+        "title": "MCP-UI tool result links a ui:// resource served with an MCP-Apps MIME",
+        "verdict": "skip",
+        "detail": "no MCP-UI declared (no tool advertises a ui:// template) — informational not-ready, not a failure",
+        "evidence": [
+          "probe:mcp:remote-tools-list",
+          "probe:mcp:ui-tools-call",
+          "probe:mcp:ui-resource-read",
+          "probe:mcp:ui-external-url"
+        ]
+      },
+      {
+        "id": "mcp-ui-self-contained",
+        "title": "ui:// srcDoc is self-contained (no remote code) and CSP-safe",
+        "verdict": "skip",
+        "detail": "no MCP-UI declared (no tool advertises a ui:// template) — informational not-ready, not a failure",
+        "evidence": [
+          "probe:mcp:remote-tools-list",
+          "probe:mcp:ui-tools-call",
+          "probe:mcp:ui-resource-read",
+          "probe:mcp:ui-external-url"
+        ]
+      },
+      {
+        "id": "mcp-ui-envelope-hygiene",
+        "title": "no secret leaks into a model-visible channel (content/structuredContent)",
+        "verdict": "skip",
+        "detail": "no MCP-UI declared (no tool advertises a ui:// template) — informational not-ready, not a failure",
+        "evidence": [
+          "probe:mcp:remote-tools-list",
+          "probe:mcp:ui-tools-call",
+          "probe:mcp:ui-resource-read",
+          "probe:mcp:ui-external-url"
+        ]
+      },
+      {
+        "id": "mcp-ui-register-parity",
+        "title": "widget structuredContent is consistent with the agent/API register (no divergence)",
+        "verdict": "skip",
+        "detail": "no MCP-UI declared (no tool advertises a ui:// template) — informational not-ready, not a failure",
+        "evidence": [
+          "probe:mcp:remote-tools-list",
+          "probe:mcp:ui-tools-call",
+          "probe:mcp:ui-resource-read",
+          "probe:mcp:ui-external-url"
+        ]
+      },
+      {
+        "id": "mcp-ui-host-render",
+        "title": "first-render-without-input tolerance + tool annotations / widgetDescription present",
+        "verdict": "skip",
+        "detail": "no MCP-UI declared (no tool advertises a ui:// template) — informational not-ready, not a failure",
+        "evidence": [
+          "probe:mcp:remote-tools-list",
+          "probe:mcp:ui-tools-call",
+          "probe:mcp:ui-resource-read",
+          "probe:mcp:ui-external-url"
+        ]
+      },
+      {
+        "id": "ui-stream-transport",
+        "title": "UI-message-stream is served with the v1 stream header and an SSE content-type",
+        "verdict": "skip",
+        "detail": "no UI-message-stream face declared (no interfaces.uiMessageStream) — informational not-ready, not a failure",
+        "evidence": ["probe:ui-message-stream", "probe:ui-message-stream-twin"]
+      },
+      {
+        "id": "ui-stream-framing",
+        "title": "SSE framing is valid — data:{json} chunks, a bare [DONE] terminal, each payload a typed JSON part",
+        "verdict": "skip",
+        "detail": "no UI-message-stream face declared (no interfaces.uiMessageStream) — informational not-ready, not a failure",
+        "evidence": ["probe:ui-message-stream", "probe:ui-message-stream-twin"]
+      },
+      {
+        "id": "ui-stream-part-shapes",
+        "title": "every UI-message-stream part is spec-correct (known type, required fields present)",
+        "verdict": "skip",
+        "detail": "no UI-message-stream face declared (no interfaces.uiMessageStream) — informational not-ready, not a failure",
+        "evidence": ["probe:ui-message-stream", "probe:ui-message-stream-twin"]
+      },
+      {
+        "id": "ui-stream-envelope-hygiene",
+        "title": "no secret leaks into any UI-message-stream part (token/key in a part → FAIL)",
+        "verdict": "skip",
+        "detail": "no UI-message-stream face declared (no interfaces.uiMessageStream) — informational not-ready, not a failure",
+        "evidence": ["probe:ui-message-stream", "probe:ui-message-stream-twin"]
+      },
+      {
+        "id": "ui-stream-parity",
+        "title": "tool-output-available `output` is byte/JSON-consistent with the JSON twin (no divergence)",
+        "verdict": "skip",
+        "detail": "no UI-message-stream face declared (no interfaces.uiMessageStream) — informational not-ready, not a failure",
+        "evidence": ["probe:ui-message-stream", "probe:ui-message-stream-twin"]
+      },
+      {
+        "id": "digital-link-resolver",
+        "title": "a DECLARED Digital Link interface serves a schema-valid GS1 resolver description file at its well-known",
+        "verdict": "skip",
+        "detail": "no Digital Link interface declared (agents.json `interfaces.digitalLink` absent) — the interface is OPTIONAL and this card does not claim it, so nothing was fetched and nothing is judged; under a pinned must:pass this fails closed",
+        "evidence": ["surface:agents.json", "surface:gs1resolver"]
+      },
+      {
+        "id": "published-test-suite",
+        "title": "a DECLARED test-suite interface publishes a digest-pinned suite the surface actually passes",
+        "verdict": "skip",
+        "detail": "no published test suite interface declared (agents.json `interfaces.testSuite` absent) — the interface is OPTIONAL and this card does not claim it, so nothing was fetched and nothing is judged; under a pinned must:pass this fails closed",
+        "evidence": ["surface:agents.json", "surface:testsuite"]
+      },
+      {
+        "id": "capability-coverage",
+        "title": "every capability the card declares is exercised by a passing test of its published suite",
+        "verdict": "skip",
+        "detail": "no published test suite interface declared (agents.json `interfaces.testSuite` absent) — capability coverage is judged only over a declared suite's run (A.8.7): nothing is claimed, so nothing is judged; under a pinned must:pass this fails closed",
+        "evidence": ["surface:agents.json", "surface:openapi", "surface:testsuite"]
+      },
+      {
+        "id": "machine-legible-home",
+        "title": "home + typed bodies are machine-legible for every machine-class client (AXP Clause 3)",
+        "verdict": "skip",
+        "detail": "no probe manifest declared (agents.json top-level `probes`) — target does not claim AXP; under a pinned must:pass this fails closed",
+        "evidence": ["probe:root-as-agent", "probe:root-as-json", "probe:root-as-agent-ua"]
+      },
+      {
+        "id": "conneg-accept",
+        "title": "explicit Accept selects its face: text/html → HTML, application/json → JSON, text/markdown → markdown (AXP A.7 step 2)",
+        "verdict": "skip",
+        "detail": "no probe manifest declared (agents.json top-level `probes`) — target does not claim AXP; under a pinned must:pass this fails closed",
+        "evidence": ["probe:root-as-browser", "probe:root-as-json", "probe:root-as-markdown"]
+      },
+      {
+        "id": "conneg-client-class",
+        "title": "client-class defaults on Accept: */*: browser (Sec-Fetch) → HTML, known agent UA → markdown, everything else → JSON (AXP A.7 step 3)",
+        "verdict": "skip",
+        "detail": "no probe manifest declared (agents.json top-level `probes`) — target does not claim AXP; under a pinned must:pass this fails closed",
+        "evidence": ["probe:root-as-agent", "probe:root-as-browser-navigate", "probe:root-as-agent-ua"]
+      },
+      {
+        "id": "conneg-alternates",
+        "title": "every face response advertises its sibling faces via Link rel=\"alternate\" (AXP A.7.5)",
+        "verdict": "skip",
+        "detail": "no probe manifest declared (agents.json top-level `probes`) — target does not claim AXP; under a pinned must:pass this fails closed",
+        "evidence": ["probe:root-as-agent", "probe:root-as-browser", "probe:root-as-markdown"]
+      },
+      {
+        "id": "conneg-forced-face",
+        "title": "Link-advertised face addresses pin their face against a contradictory Accept (AXP A.7 rule 1)",
+        "verdict": "skip",
+        "detail": "no probe manifest declared (agents.json top-level `probes`) — target does not claim AXP; under a pinned must:pass this fails closed",
+        "evidence": ["probe:face:html", "probe:face:json", "probe:face:md"]
+      },
+      {
+        "id": "card-interfaces-linked",
+        "title": "card names its interfaces and card ↔ openapi ↔ llms.txt mutually cross-link (AXP Clause 6)",
+        "verdict": "skip",
+        "detail": "no probe manifest declared (agents.json top-level `probes`) — target does not claim AXP; under a pinned must:pass this fails closed",
+        "evidence": ["surface:agents.json", "surface:llms.txt"]
+      },
+      {
+        "id": "probe-manifest",
+        "title": "card-declared probe manifest is valid",
+        "verdict": "skip",
+        "detail": "no probe manifest declared (agents.json top-level `probes`) — nothing to validate",
+        "evidence": ["surface:agents.json"]
+      },
+      {
+        "id": "card-interfaces-linked",
+        "title": "capability card names its interfaces and cross-links its sibling surfaces",
+        "verdict": "skip",
+        "detail": "no probe manifest — target does not claim the agent-first API contract",
+        "evidence": ["surface:agents.json"]
+      }
+    ],
+    "axScore": {
+      "points": 0,
+      "max": 10,
+      "items": [
+        {
+          "item": 1,
+          "id": "llms-txt",
+          "title": "llms.txt is served and agent-actionable",
+          "verdict": "fail"
+        },
+        {
+          "item": 2,
+          "id": "agents-json",
+          "title": "/.well-known/agents.json capability card parses",
+          "verdict": "fail"
+        },
+        {
+          "item": 3,
+          "id": "icp-json",
+          "title": "/icp.json self-classification surface",
+          "verdict": "fail"
+        },
+        {
+          "item": 4,
+          "id": "content-negotiation",
+          "title": "root content-negotiates (curl → markdown, browser → HTML, agent JSON → JSON/non-HTML)",
+          "verdict": "fail"
+        },
+        {
+          "item": 5,
+          "id": "openapi",
+          "title": "machine-readable API contract (OpenAPI) is published",
+          "verdict": "fail"
+        },
+        {
+          "item": 6,
+          "id": "mcp-declared",
+          "title": "MCP interface declared with transport + tools",
+          "verdict": "fail"
+        },
+        {
+          "item": 7,
+          "id": "keyless-flow",
+          "title": "at least one declared endpoint answers 2xx with no key",
+          "verdict": "fail"
+        },
+        {
+          "item": 8,
+          "id": "offers-402",
+          "title": "payment boundaries answer as structured 402 offers",
+          "verdict": "fail"
+        },
+        {
+          "item": 9,
+          "id": "linkset",
+          "title": "surfaces cross-reference each other (linkset)",
+          "verdict": "fail"
+        },
+        {
+          "item": 10,
+          "id": "attestation",
+          "title": "attestation/identity ladder is declared",
+          "verdict": "fail"
+        }
+      ]
+    },
+    "grade": "F",
+    "gradeNotes": [],
+    "evidence": {
+      "target": "https://example.com",
+      "fetchedAt": "2026-12-29T02:46:04.085Z",
+      "seed": 1058926011,
+      "items": [
+        {
+          "role": "probe:root-as-agent",
+          "url": "https://example.com/",
+          "method": "GET",
+          "accept": "*/*",
+          "status": 200,
+          "contentType": "text/html",
+          "headers": {},
+          "body": "<!doctype html><html lang=\"en\"><head><title>Example Domain</title></head><body><div><h1>Example Domain</h1><p>This domain is for use in documentation examples without needing permission.</p></div></body></html>",
+          "elapsedMs": 31
+        },
+        {
+          "role": "probe:root-as-browser",
+          "url": "https://example.com/",
+          "method": "GET",
+          "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          "status": 200,
+          "contentType": "text/html",
+          "headers": {},
+          "body": "<!doctype html><html lang=\"en\"><head><title>Example Domain</title></head><body><div><h1>Example Domain</h1><p>This domain is for use in documentation examples without needing permission.</p></div></body></html>",
+          "elapsedMs": 0
+        },
+        {
+          "role": "probe:root-as-json",
+          "url": "https://example.com/",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 200,
+          "contentType": "text/html",
+          "headers": {},
+          "body": "<!doctype html><html lang=\"en\"><head><title>Example Domain</title></head><body><div><h1>Example Domain</h1><p>This domain is for use in documentation examples without needing permission.</p></div></body></html>",
+          "elapsedMs": 1
+        },
+        {
+          "role": "probe:root-as-markdown",
+          "url": "https://example.com/",
+          "method": "GET",
+          "accept": "text/markdown",
+          "status": 200,
+          "contentType": "text/html",
+          "headers": {},
+          "body": "<!doctype html><html lang=\"en\"><head><title>Example Domain</title></head><body><div><h1>Example Domain</h1><p>This domain is for use in documentation examples without needing permission.</p></div></body></html>",
+          "elapsedMs": 0
+        },
+        {
+          "role": "probe:root-as-browser-navigate",
+          "url": "https://example.com/",
+          "method": "GET",
+          "accept": "*/*",
+          "status": 200,
+          "contentType": "text/html",
+          "headers": {},
+          "body": "<!doctype html><html lang=\"en\"><head><title>Example Domain</title></head><body><div><h1>Example Domain</h1><p>This domain is for use in documentation examples without needing permission.</p></div></body></html>",
+          "elapsedMs": 0
+        },
+        {
+          "role": "probe:root-as-agent-ua",
+          "url": "https://example.com/",
+          "method": "GET",
+          "accept": "*/*",
+          "status": 200,
+          "contentType": "text/html",
+          "headers": {},
+          "body": "<!doctype html><html lang=\"en\"><head><title>Example Domain</title></head><body><div><h1>Example Domain</h1><p>This domain is for use in documentation examples without needing permission.</p></div></body></html>",
+          "elapsedMs": 0
+        },
+        {
+          "role": "surface:llms.txt",
+          "url": "https://example.com/llms.txt",
+          "method": "GET",
+          "accept": "*/*",
+          "status": 404,
+          "contentType": "text/html",
+          "headers": {},
+          "body": "<!doctype html><html lang=\"en\"><head><title>Example Domain</title></head><body><div><h1>Example Domain</h1><p>This domain is for use in documentation examples without needing permission.</p></div></body></html>",
+          "elapsedMs": 0
+        },
+        {
+          "role": "surface:agents.json",
+          "url": "https://example.com/.well-known/agents.json",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 404,
+          "contentType": "text/html",
+          "headers": {},
+          "body": "<!doctype html><html lang=\"en\"><head><title>Example Domain</title></head><body><div><h1>Example Domain</h1><p>This domain is for use in documentation examples without needing permission.</p></div></body></html>",
+          "elapsedMs": 0
+        },
+        {
+          "role": "surface:icp.json",
+          "url": "https://example.com/icp.json",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 404,
+          "contentType": "text/html",
+          "headers": {},
+          "body": "<!doctype html><html lang=\"en\"><head><title>Example Domain</title></head><body><div><h1>Example Domain</h1><p>This domain is for use in documentation examples without needing permission.</p></div></body></html>",
+          "elapsedMs": 0
+        },
+        {
+          "role": "surface:agent-configuration",
+          "url": "https://example.com/.well-known/agent-configuration",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 404,
+          "contentType": "text/html",
+          "headers": {},
+          "body": "<!doctype html><html lang=\"en\"><head><title>Example Domain</title></head><body><div><h1>Example Domain</h1><p>This domain is for use in documentation examples without needing permission.</p></div></body></html>",
+          "elapsedMs": 0
+        },
+        {
+          "role": "surface:openapi",
+          "url": "https://example.com/openapi.json",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 404,
+          "contentType": "text/html",
+          "headers": {},
+          "body": "<!doctype html><html lang=\"en\"><head><title>Example Domain</title></head><body><div><h1>Example Domain</h1><p>This domain is for use in documentation examples without needing permission.</p></div></body></html>",
+          "elapsedMs": 0
+        },
+        {
+          "role": "surface:mcp:server-json",
+          "url": "https://example.com/.well-known/mcp/server.json",
+          "method": "GET",
+          "accept": "application/json",
+          "status": 404,
+          "contentType": "text/html",
+          "headers": {},
+          "body": "<!doctype html><html lang=\"en\"><head><title>Example Domain</title></head><body><div><h1>Example Domain</h1><p>This domain is for use in documentation examples without needing permission.</p></div></body></html>",
+          "elapsedMs": 0
+        }
+      ]
+    },
+    "attested": true,
+    "requests": 12,
+    "attestation": {
+      "alg": "Ed25519",
+      "publicKey": "EDNe+eELZO+nfLOxAj0sm82rad8g5/4U3xPyRjVfmso=",
+      "signature": "+rWaEKbjyKOerzGPMyYkznff6CCZOutOfz6jTLL1KkxKkgJwK6jhWXoomNuBVux6Qed7mSd892/+MC7ybmY2BA==",
+      "reportDigest": "3ed8b04ee13f9c66cc5b3113a3445d09922bf780f0e48b6e79a76f7a8bbd0e0c"
+    }
+  }
+]

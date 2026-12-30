@@ -47,8 +47,8 @@ describe('worker report routes', () => {
   it('GET /{domain} verifies an external target and content-negotiates the report', async () => {
     const a = app()
     const md = await (await a.fetch(req('/good.example'))).text()
-    expect(md).toContain('# api.qa report — good.example')
-    expect(md).toContain('Grade A+')
+    expect(md).toContain('# good.example gets an A+')
+    expect(md).toContain('10 of 10.')
 
     const htmlRes = await a.fetch(req('/good.example', { headers: { accept: 'text/html' } }))
     const html = await htmlRes.text()

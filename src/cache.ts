@@ -140,6 +140,18 @@ export class ReportCache {
     )
   }
 
+  /**
+   * The last report on a domain the home page shows. It has no expiry, so the
+   * page always has one, and it's the only place a report is kept for long.
+   */
+  async getSample(domain: string): Promise<VerificationReport | null> {
+    const raw = await this.kv.get(`sample:${hostKey(domain)}`)
+    return raw ? (JSON.parse(raw) as VerificationReport) : null
+  }
+  async putSample(domain: string, report: VerificationReport): Promise<void> {
+    await this.kv.put(`sample:${hostKey(domain)}`, JSON.stringify(report))
+  }
+
   /** Replay lookup: a specific verdict by its evidence digest. */
   async getByDigest(domain: string, digest: string): Promise<VerificationReport | null> {
     const raw = await this.kv.get(this.reportK(domain, digest))

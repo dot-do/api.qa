@@ -1,0 +1,1136 @@
+/* qa.js: grade a domain, read the report, and try to cheat. Loaded last.
+   The pages come from the Worker as finished HTML. This makes them move, and shows a report that arrives without a page load. */
+{
+  const AX = window.AX,
+    { $, $$, esc, retype, copy, wait, clamp, J, Term, arrows, setView, view, onScroll, navHold, tidy, goo, phone, small, reduced, PAPER } =
+      AX.ui,
+    { ci, hash, noise } = AX,
+    root = document.documentElement,
+    P = AX.pages,
+    { CHECKS, gradeFor, host, sentence, prompt } = P
+  /* the real reports the home page came with, by domain */
+  const DATA = $('#samples') ? JSON.parse($('#samples').textContent) : {},
+    F = (c, o) => new AX.Field(typeof c === 'string' ? $(c) : c, o),
+    WORDS = CHECKS.map((c) => `${c.q} ${c.ask.split('\n')[0]}`).join(' '),
+    DK = () => (AX.dark() ? '#171717' : '#232323')
+  /* a grade's color on the dark material. The same six api.qa has always used */
+  const GC = { 'A+': '#48CD91', A: '#6DCF85', B: '#A4CE6C', C: '#F7B44E', D: '#FF8B4F', F: '#FA695E' },
+    GOOD = '#48CD91',
+    BAD = '#FA695E'
+  const bind = (box, fn) => {
+    const B = $$('button', box)
+    B.forEach(
+      (b, i) =>
+        (b.onclick = () => {
+          B.forEach((x, j) => {
+            x.setAttribute('aria-checked', j === i)
+            x.tabIndex = j === i ? 0 : -1
+          })
+          fn(i)
+        }),
+    )
+    arrows(box, B)
+  }
+  const to = (el, o = {}) => {
+    navHold(900)
+    el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start', ...o })
+  }
+  document.addEventListener('click', (e) => {
+    const c = e.target.closest('[data-copyme]')
+    if (c) copy(c, $('pre', c.parentElement).textContent)
+    const t = e.target.closest('[data-to]'),
+      y = t && document.getElementById(t.dataset.to)
+    if (y) to(y)
+  })
+
+  /* ---------- a fingerprint, and the seal drawn from it ----------
+   SHA-256 in full, because the browser's own one is missing on plain http */
+  const sha = (s) => {
+    const K =
+        sha.K ||
+        (sha.K = (() => {
+          const o = [],
+            frac = (x) => ((x - Math.floor(x)) * 4294967296) | 0
+          for (let n = 2; o.length < 64; n++) {
+            let p = true
+            for (let i = 2; i * i <= n; i++)
+              if (n % i === 0) {
+                p = false
+                break
+              }
+            if (p) o.push([frac(Math.cbrt(n)), frac(Math.sqrt(n))])
+          }
+          return o
+        })()),
+      b = [...new TextEncoder().encode(s)],
+      l = b.length * 8,
+      H = K.slice(0, 8).map((x) => x[1]),
+      r = (x, n) => (x >>> n) | (x << (32 - n))
+    b.push(128)
+    while (b.length % 64 !== 56) b.push(0)
+    b.push(0, 0, 0, 0, (l >>> 24) & 255, (l >>> 16) & 255, (l >>> 8) & 255, l & 255)
+    for (let i = 0; i < b.length; i += 64) {
+      const w = []
+      for (let j = 0; j < 64; j++)
+        w[j] =
+          j < 16
+            ? (b[i + j * 4] << 24) | (b[i + j * 4 + 1] << 16) | (b[i + j * 4 + 2] << 8) | b[i + j * 4 + 3]
+            : ((r(w[j - 2], 17) ^ r(w[j - 2], 19) ^ (w[j - 2] >>> 10)) +
+                w[j - 7] +
+                (r(w[j - 15], 7) ^ r(w[j - 15], 18) ^ (w[j - 15] >>> 3)) +
+                w[j - 16]) |
+              0
+      let [a, B, c, d, e, f, g, h] = H
+      for (let j = 0; j < 64; j++) {
+        const t = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[j][0] + w[j]) | 0,
+          u = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & B) ^ (a & c) ^ (B & c))) | 0
+        h = g
+        g = f
+        f = e
+        e = (d + t) | 0
+        d = c
+        c = B
+        B = a
+        a = (t + u) | 0
+      }
+      ;[a, B, c, d, e, f, g, h].forEach((v, k) => (H[k] = (H[k] + v) | 0))
+    }
+    return H.map((x) => (x >>> 0).toString(16).padStart(8, '0')).join('')
+  }
+  AX.sha = sha
+  const TICK = ['.......', '......#', '.....##', '#...##.', '##.##..', '.###...', '..#....'],
+    SHT = [...TICK.slice(1), '.......'],
+    CROSS = ['#.....#', '##...##', '.##.##.', '..###..', '.##.##.', '##...##', '#.....#']
+  function Seal(cv, signed) {
+    const N = 25,
+      C = 12
+    let now = signed,
+      was = signed,
+      at = -9,
+      ok = true
+    const bit = (h, x, y) => {
+        const m = Math.min(x, N - 1 - x),
+          i = (y * 13 + m) % 256
+        return (parseInt(h[i >> 2], 16) >> (i & 3)) & 1
+      },
+      txt = () => now.toUpperCase()
+    const f = F(cv, {
+      cw: () => cell(),
+      ch: () => cell(),
+      fit: 'floor',
+      fps: 24,
+      A: '#EFEEE9',
+      A2: GOOD,
+      A3: BAD,
+      B: DK,
+      pre(f) {
+        f.warm(3.4)
+      },
+      fn(x, y, t, f, i) {
+        if (x >= N || y >= N) return
+        const d = Math.hypot(x - C, y - C)
+        if (d > 12.4) return
+        const h = d < (t - at) * 26 ? now : was,
+          good = h === signed,
+          c = txt()[(x + y * 7) % 64],
+          mx = x - 9,
+          my = y - 8,
+          mk = mx >= 0 && mx < 7 && my >= 0 && my < 7,
+          sh = P.shield(x, y)
+        if (sh === 2) {
+          if (!(mk && (good ? SHT : CROSS)[my][mx] === '#')) {
+            f.b = good ? 2 : 3
+            if (f.heat[i] > 0.2) f.c = ci(c)
+          }
+          return
+        }
+        if (sh) return
+        if (d > 11.3) {
+          const gap = !good && hash(x * 3 + ((t * 1.4) | 0), y) > 0.55
+          if (!gap) {
+            f.b = good ? 2 : 3
+          } else {
+            f.c = ci('·')
+            f.a = 6
+          }
+          return
+        }
+        if (d > 10.4) return
+        const a = bit(signed, x, y),
+          b = bit(h, x, y)
+        if (a === b) {
+          if (a) {
+            f.b = 1
+            f.c = ci(c)
+            f.a = 4
+          } else if (f.heat[i] > 0.2) {
+            f.c = ci(c)
+            f.a = 12
+          }
+          return
+        }
+        const n = hash(x + ((t * 7) | 0), y * 1.7)
+        f.b = n > 0.8 ? 3 : 0
+        f.c = ci('/X·:0'[((n * 25) | 0) % 5])
+        f.a = n > 0.4 ? 14 : 5
+      },
+    })
+    function cell() {
+      const d = Math.min(2, devicePixelRatio || 1)
+      return Math.floor((cv.clientWidth * d) / N) / d
+    }
+    return {
+      set(h) {
+        if (h === now) return
+        was = now
+        now = h
+        at = performance.now() / 1000
+        if (reduced) {
+          at = -9
+          f.paint(1e4)
+        }
+        return now === signed
+      },
+      ok: () => now === signed,
+      f,
+    }
+  }
+
+  /* ---------- the grade card: point at a cell to read its question ---------- */
+  const domain = (v) => {
+    const d = v
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/^www\./, '')
+      .split(/[/:?#\s]/)[0]
+    return d.length < 254 && /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*$/.test(d) ? d : ''
+  }
+  function wire(card, r, lines) {
+    const say = $('.gsay', card),
+      was = say.innerHTML,
+      B = $$('.cells button', card)
+    let pin = -1
+    const show = (k) => {
+      B.forEach((b, i) => b.classList.toggle('on', i === k))
+      if (lines) lines.forEach((l, i) => l.classList.toggle('on', i === k))
+      if (k < 0) {
+        say.innerHTML = was
+        return
+      }
+      const it = r.axScore.items[k],
+        c = CHECKS.find((c) => c.id === it.id),
+        ok = it.verdict === 'pass'
+      say.innerHTML = `<b class="${ok ? 'y' : 'n'}">${ok ? 'Yes' : 'No'}</b> ${esc(c.q)}<span>${esc(ok ? c.yes : c.no)}</span>`
+    }
+    B.forEach((b, i) => {
+      b.onpointerenter = (e) => {
+        if (e.pointerType === 'mouse') show(i)
+      }
+      b.onfocus = () => show(i)
+      b.onclick = () => {
+        pin = pin === i ? -1 : i
+        show(pin)
+      }
+    })
+    const box = $('.cells', card)
+    box.onpointerleave = () => show(pin)
+    box.addEventListener('focusout', (e) => {
+      if (!box.contains(e.relatedTarget)) show((pin = -1))
+    })
+    if (lines)
+      lines.forEach((l, i) => {
+        l.onpointerenter = (e) => {
+          if (e.pointerType === 'mouse') show(i)
+        }
+        l.onpointerleave = () => show(pin)
+      })
+  }
+  const answers = (pre) =>
+    $$('.l', pre)
+      .filter((l) => $('em', l))
+      .slice(0, 10)
+
+  /* ---------- the letter ----------
+   Set in Geist and printed over with the requests and answers it was judged from, the way a banknote is. A light passes across it now and then */
+  const MK = new Set()
+  let mkr = 0
+  const mkl = (t) => {
+    mkr = 0
+    let on = 0
+    for (const m of MK) {
+      if (!m.el.isConnected) {
+        MK.delete(m)
+        m.io.disconnect()
+        continue
+      }
+      if (m.on) {
+        on = 1
+        if (t - m.last > 40) {
+          m.last = t
+          m.draw(t)
+        }
+      }
+    }
+    if (on && !document.hidden && !reduced) mkr = requestAnimationFrame(mkl)
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!mkr) mkr = requestAnimationFrame(mkl)
+  })
+  function letter(el, slow) {
+    const txt = el.dataset.micro,
+      s = $('b', el).textContent,
+      cv = document.createElement('canvas'),
+      g = cv.getContext('2d'),
+      a = document.createElement('canvas'),
+      G = a.getContext('2d')
+    el.append(cv)
+    el.classList.add('cut')
+    const born = performance.now()
+    let W = 0,
+      H = 0,
+      d = 1,
+      rows = [],
+      fs = 0,
+      base = 0,
+      x0 = 0,
+      lh = 0
+    const m = {
+      el,
+      on: false,
+      last: 0,
+      size() {
+        d = Math.min(3, devicePixelRatio || 1)
+        W = el.clientWidth
+        H = el.clientHeight
+        if (!W || !H) return
+        cv.width = a.width = Math.round(W * d)
+        cv.height = a.height = Math.round(H * d)
+        G.font = '600 100px Geist,Arial,sans-serif'
+        if ('letterSpacing' in G) G.letterSpacing = '-7px'
+        const b = G.measureText(s),
+          w = b.actualBoundingBoxRight + b.actualBoundingBoxLeft
+        fs = Math.min(H / b.actualBoundingBoxAscent, W / w) * 100
+        base = H
+        x0 = (b.actualBoundingBoxLeft * fs) / 100
+        const z = Math.max(6, Math.min(8, H / 30))
+        lh = z * 1.36
+        g.font = `500 ${z}px "Geist Mono",monospace`
+        m.w = g.measureText('0000000000').width / 10 || z * 0.6
+        const n = Math.ceil(W / m.w) + 1
+        rows = Array.from({ length: Math.ceil(H / lh) + 1 }, (_, i) => (txt + ' ' + txt + txt).substr((i * n) % txt.length, n))
+        m.z = z
+        m.draw(performance.now())
+      },
+      draw(t) {
+        if (!W) return
+        const c = getComputedStyle(el).color,
+          age = slow && !reduced ? (t - born) / 1000 : 9
+        G.setTransform(d, 0, 0, d, 0, 0)
+        G.globalCompositeOperation = 'source-over'
+        G.clearRect(0, 0, W, H)
+        G.font = `600 ${fs}px Geist,Arial,sans-serif`
+        if ('letterSpacing' in G) G.letterSpacing = fs * -0.07 + 'px'
+        G.fillStyle = c
+        G.fillText(s, x0, base)
+        if ('letterSpacing' in G) G.letterSpacing = '0px'
+        /* it fills from the top, a line at a time, as the answers come in */
+        const full = Math.min(1, age / 1.05)
+        if (full < 1) {
+          G.globalCompositeOperation = 'destination-in'
+          G.fillStyle = '#000'
+          G.beginPath()
+          rows.forEach((r, i) => {
+            const k = Math.max(0, Math.min(1, full * 1.7 - (i / rows.length) * 0.7))
+            G.rect(0, i * lh, W * k, lh + 0.5)
+          })
+          G.fill()
+        }
+        G.globalCompositeOperation = 'source-atop'
+        G.font = `500 ${m.z}px "Geist Mono",monospace`
+        G.textBaseline = 'middle'
+        const paper = AX.dark() ? '#10130F' : '#F4F3EF',
+          at = (((t - born) / 5200) % 1) * 2.1 - 0.5
+        G.fillStyle = paper
+        const seg = 6,
+          cw = m.w * seg
+        rows.forEach((r, i) => {
+          for (let k = 0; k * seg < r.length; k++) {
+            const x = k * cw,
+              u = x / W + ((i * lh) / H) * 0.45,
+              l = reduced ? 0 : Math.exp(-(((u - at) * 5) ** 2))
+            G.globalAlpha = Math.min(1, (AX.dark() ? 0.34 : 0.3) + hash(k, i) * 0.14 + l * 0.5)
+            G.fillText(r.substr(k * seg, seg), x, (i + 0.5) * lh)
+          }
+        })
+        G.globalAlpha = 1
+        G.textBaseline = 'alphabetic'
+        g.setTransform(1, 0, 0, 1, 0, 0)
+        g.clearRect(0, 0, cv.width, cv.height)
+        g.drawImage(a, 0, 0)
+      },
+    }
+    m.io = new IntersectionObserver((e) => {
+      m.on = e[0].isIntersecting
+      if (m.on && !mkr) mkr = requestAnimationFrame(mkl)
+    })
+    m.io.observe(el)
+    new ResizeObserver(m.size).observe(el)
+    if (document.fonts) document.fonts.ready.then(m.size)
+    MK.add(m)
+    m.size()
+    return m
+  }
+  new MutationObserver(() => {
+    MK.forEach((m) => m.draw(performance.now()))
+    glow && glow.draw()
+  }).observe(root, { attributes: true, attributeFilter: ['data-theme'] })
+  /* the color behind it */
+  let glow = null
+  const behind = (m, r) => {
+    const b = $('.glow', m)
+    if (!b) return
+    if (!glow) glow = new AX.Glow(P.micro(r))
+    glow.mount(b, r.grade, P.micro(r))
+  }
+
+  /* ---------- home ---------- */
+  let runHome = null,
+    busy = false
+  if ($('#home')) {
+    const slab = $('#slab'),
+      T = $('#st'),
+      cbox = $('#slab-c'),
+      pre = $('#slab-t'),
+      dEl = $('#slab-d'),
+      note = $('#slab-n'),
+      size = (r) =>
+        `<span><b>200</b> text/markdown</span><span>${(new Blob([P.markdown(r)]).size / 1024).toFixed(1)} KB</span><span>${r.requests || r.evidence.items.length} requests</span>`
+    let id = 0,
+      cur = null
+    const tabs = () => $$('button', T),
+      pick = (d) =>
+        tabs().forEach((b) => {
+          const on = b.dataset.d === d
+          b.setAttribute('aria-selected', on)
+          b.tabIndex = on ? 0 : -1
+        })
+    /* a report arrives: the cells turn over one by one while the answer prints beside them */
+    const arrive = async (r, still) => {
+      const me = ++id
+      cur = r
+      const h = host(r)
+      dEl.textContent = h
+      cbox.innerHTML = P.card(r, { go: 1 })
+      $$('.goo', cbox).forEach(goo)
+      const card = $('.gcard', cbox)
+      pre.innerHTML = P.answer(r)
+      pre.scrollTop = 0
+      slab.style.minHeight = ''
+      letter($('.gl', card), !still)
+      if (glow) {
+        glow.scan(false)
+        glow.words(P.micro(r))
+        glow.set(r.grade, false, card)
+      }
+      const ls = $$('.l', pre)
+      wire(card, r, answers(pre))
+      note.innerHTML = size(r)
+      tidy(cbox)
+      if (still || reduced) return
+      const B = $$('.cells button', card),
+        n = $('.gn b', card),
+        end = n.textContent
+      card.classList.add('landing')
+      let k = 0,
+        up = 0
+      ls.forEach((l) => (l.style.opacity = 0))
+      B.forEach((b) => b.classList.add('off'))
+      const print = (async () => {
+        for (let i = 0; i < ls.length; i++) {
+          if (me !== id) return
+          ls[i].style.opacity = ''
+          ls[i].classList.add('ln')
+          if (i < 34) await wait(16)
+        }
+      })()
+      for (const b of B) {
+        if (me !== id) return
+        b.classList.remove('off')
+        if (b.classList.contains('pass')) n.textContent = ++up
+        else n.textContent = up
+        if (glow) glow.ring(b, !b.classList.contains('pass'))
+        await wait(92)
+      }
+      if (me !== id) return
+      n.textContent = end
+      card.classList.remove('landing')
+      await print
+    }
+    const open = (d) => {
+      const s = tabs().find((b) => b.dataset.d === d)
+      if (!s) return
+      pick(d)
+      arrive(s._r || DATA[d])
+    }
+    T.addEventListener('click', (e) => {
+      const b = e.target.closest('button')
+      if (b) open(b.dataset.d)
+    })
+    T.addEventListener('keydown', (e) => {
+      const B = tabs(),
+        i = B.indexOf(document.activeElement),
+        d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
+      if (i >= 0 && d) {
+        e.preventDefault()
+        const n = B[(i + d + B.length) % B.length]
+        n.focus()
+        n.click()
+      }
+    })
+    $('#slab-copy').onclick = (e) => copy(e.currentTarget, 'curl https://api.qa/' + dEl.textContent)
+    more(pre.parentElement, pre, $('#slab-m'))
+    const asked = domain(new URLSearchParams(location.search).get('run') || ''),
+      first = Object.values(DATA)[0]
+    cur = first
+    wire($('.gcard', cbox), cur, answers(pre))
+    note.innerHTML = size(cur)
+    behind($('#home'), cur)
+    if (asked || location.hash.slice(1)) letter($('.gl', cbox))
+    const blank = (d, g, say, none) => {
+      if (innerWidth > 940 && !slab.style.minHeight) slab.style.minHeight = slab.offsetHeight + 'px'
+      cbox.innerHTML = `<article class="gcard pp wait${none ? ' none' : ''}"><header><span class="raw">api.qa/${esc(d)}</span></header><div class="gtop"><div class="gl"><b>${g}</b></div><p class="gn"><b>–</b><span>of 10</span></p></div><div class="cells">${'<i></i>'.repeat(10)}</div><p class="gsay">${say}</p></article>`
+      tidy(cbox)
+    }
+    runHome = async (d, btn) => {
+      if (busy) return
+      busy = true
+      const me = ++id
+      btn && btn.setAttribute('aria-busy', 'true')
+      pick(d)
+      dEl.textContent = d
+      note.textContent = 'Asking'
+      if (glow) {
+        glow.set('', false, cbox)
+        glow.scan(true)
+      }
+      blank(d, '?', `Asking ${esc(d)}. This takes a few seconds.`)
+      pre.innerHTML = ''
+      {
+        const y = slab.getBoundingClientRect().top
+        if (phone() || y < 60 || y > innerHeight * 0.62) to(slab)
+      }
+      let r = null,
+        err = null,
+        saved = 0
+      const job = load(d).then(
+          (x) => {
+            r = x.r
+            saved = x.age
+          },
+          (e) => (err = e),
+        ),
+        ask = ['/', '/llms.txt', '/.well-known/agents.json', '/icp.json', '/openapi.json', 'the calls it lists']
+      for (const p of ask) {
+        if (r || err) break
+        pre.insertAdjacentHTML('beforeend', `<span class="l ln"><b>GET</b> ${esc(p)}</span>`)
+        await wait(260)
+      }
+      await job
+      busy = false
+      if (btn) btn.removeAttribute('aria-busy')
+      if (me !== id) return
+      if (!err && P.silent(r)) err = Object.assign(new Error(`Nothing answered at ${d}. Check the spelling.`), { plain: true })
+      if (err) {
+        note.textContent = 'No report'
+        if (glow) glow.scan(false)
+        blank(d, '?', esc(err.message), true)
+        pre.innerHTML = `<span class="l"><b># No report for ${esc(d)}</b></span><span class="l"> </span><span class="l w">${esc(err.message)}</span>${err.plain ? '' : `<span class="l"> </span><span class="l">You can run it yourself:</span><span class="l"><b>curl https://api.qa/${esc(d)}</b></span>`}`
+        return
+      }
+      let t = tabs().find((b) => b.dataset.d === d)
+      if (!t) {
+        const old = $('.mine', T)
+        if (old) old.remove()
+        T.insertAdjacentHTML(
+          'beforeend',
+          `<button type="button" role="tab" class="mine" data-d="${esc(d)}" data-g="${esc(r.grade)}" aria-controls="sbody"><span>${esc(d)}</span><b>${esc(r.grade)}</b></button>`,
+        )
+        t = T.lastElementChild
+        t._r = r
+      }
+      pick(d)
+      arrive(r)
+      if (saved > 20) note.insertAdjacentHTML('beforeend', `<span>Checked ${ago(saved)}</span>`)
+    }
+    if (asked) {
+      history.replaceState(null, '', '/')
+      $('#dom').value = asked
+      runHome(asked, null)
+    } else if (!location.hash.slice(1)) arrive(cur)
+
+    /* point at a check and the panel beside it shows what a good answer looks like */
+    const Q = $$('#qs a'),
+      tr = $('#tr'),
+      trB = $('#tr-b')
+    let on = -1,
+      printing = 0
+    const code = (c) => `<b>${esc(c.ask)}</b>\n\n<span class="st">${esc(c.ex[0])}</span>\n\n${P.paint(c.ex.slice(1).join('\n'))}`
+    const look = async (i) => {
+      if (i === on) return
+      on = i
+      Q.forEach((l, j) => l.classList.toggle('at', j === i))
+      const me = ++printing,
+        lines = code(CHECKS[i]).split('\n')
+      trB.textContent = `${i + 1} of 10`
+      tr.innerHTML = ''
+      for (const l of lines) {
+        if (me !== printing) return
+        tr.insertAdjacentHTML('beforeend', l + '\n')
+        await wait(20)
+      }
+    }
+    Q.forEach((l, i) => {
+      l.addEventListener('pointerenter', (e) => {
+        if (e.pointerType === 'mouse') look(i)
+      })
+      l.addEventListener('focus', () => look(i))
+    })
+    look(0)
+
+    /* the grade: ten points, one lie, and the only 3D thing on the site */
+    {
+      const m = $('#meter'),
+        C = $$('i', m),
+        nEl = $('#s-n'),
+        gEl = $('#s-g'),
+        box = $('#score'),
+        LD = $$('#lad li'),
+        ORD = ['F', 'D', 'C', 'B', 'A', 'A+']
+      let pts = 10,
+        lie = 0,
+        g = '',
+        touched = false,
+        gl = null
+      const paint3d = () => {
+        if (gl) {
+          gl.tint('hero', GC[g])
+          gl.forms.hero.show([line], g)
+        }
+      }
+      const line = CHECKS.map((c) => c.ask.split('\n')[0].replace('GET ', '') + ' ' + c.q.replace(/\?/, '')).join(' · ') + ' · '
+      const set = () => {
+          const raw = gradeFor(pts),
+            now = lie && ORD.indexOf(raw) > 2 ? 'C' : raw
+          C.forEach((c, i) => c.classList.toggle('on', i < pts))
+          nEl.textContent = `${pts} of 10`
+          m.setAttribute('aria-valuenow', pts)
+          m.setAttribute('aria-valuetext', `${pts} of 10, grade ${now}`)
+          LD.forEach((l) => {
+            l.classList.toggle('at', l.dataset.g === now)
+            l.classList.toggle('cap', !!lie && ORD.indexOf(l.dataset.g) > 2)
+          })
+          box.dataset.g = now
+          if (now !== g) {
+            g = now
+            retype(gEl, now)
+            paint3d()
+          }
+        },
+        pt = (n) => {
+          pts = clamp(Math.round(n), 0, 10)
+          set()
+        }
+      set()
+      /* the 3D letter and three.js load when this section is about to come into view, and the page is fine if they never do */
+      new IntersectionObserver(
+        (E, o) => {
+          if (!E.some((e) => e.isIntersecting)) return
+          o.disconnect()
+          import('./engine.js')
+            .then(() => {
+              gl = AX.gl
+              if (!gl) return
+              const N = ['llms.txt', 'agents.json', 'icp.json', 'text first', 'openapi', 'mcp', 'no key', '402', 'links', 'trust']
+              gl.orbit(
+                'hero',
+                CHECKS.map((c, i) => ({ name: N[i] || c.id, category: i })),
+                CHECKS.map((c, i) => i),
+              )
+              gl.lead('hero')
+              paint3d()
+            })
+            .catch(() => root.classList.add('no-gl'))
+        },
+        { rootMargin: '900px 0px' },
+      ).observe($('#stage-hero'))
+      const drag = (e) => {
+        touched = true
+        const r = m.getBoundingClientRect()
+        pt(Math.ceil(((e.clientX - r.left) / r.width) * 10))
+      }
+      m.addEventListener('pointerdown', (e) => {
+        m.setPointerCapture(e.pointerId)
+        drag(e)
+      })
+      m.addEventListener('pointermove', (e) => {
+        if (m.hasPointerCapture(e.pointerId)) drag(e)
+      })
+      m.addEventListener('keydown', (e) => {
+        const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, Home: -10, End: 10 }[e.key]
+        if (d) {
+          e.preventDefault()
+          touched = true
+          pt(pts + d)
+        }
+      })
+      $$('#lad button').forEach(
+        (b) =>
+          (b.onclick = () => {
+            touched = true
+            pt(+b.dataset.n)
+          }),
+      )
+      bind($('#lie-t'), (i) => {
+        touched = true
+        lie = i
+        set()
+      })
+      /* seen for the first time, it shows what a lie does, once */
+      if (!reduced)
+        new IntersectionObserver(
+          (E, o) => {
+            if (E[0].isIntersecting) {
+              o.disconnect()
+              setTimeout(() => {
+                if (!touched) {
+                  $$('#lie-t button')[1].click()
+                  touched = false
+                  setTimeout(() => {
+                    if (!touched) $$('#lie-t button')[0].click()
+                  }, 3600)
+                }
+              }, 2600)
+            }
+          },
+          { threshold: 0.6 },
+        ).observe($('.gm'))
+    }
+
+    /* forge it: type over a signed report and its seal stops matching */
+    {
+      const ta = $('#fg'),
+        TXT = 'apis.ax\nGrade A\n9 of 10\n29 December 2026\n\n21 requests\nReport f6ffae108f9b5b5b',
+        signed = sha(TXT),
+        S = Seal($('#fg-c'), signed),
+        st = $('#fg-s')
+      ta.value = TXT
+      let me = 0
+      const check = () => {
+        const ok = ta.value === TXT
+        S.set(sha(ta.value))
+        if (st.dataset.ok !== String(ok)) {
+          st.dataset.ok = ok
+          st.innerHTML = ok
+            ? 'The seal matches.<br>This is the report we signed.'
+            : 'The seal is broken.<br>This isn’t the report we signed.'
+        }
+      }
+      check()
+      ta.addEventListener('input', () => {
+        me++
+        check()
+      })
+      const edit = async () => {
+        const id = ++me
+        for (const [find, at, del, ins] of [
+          ['Grade A\n', 7, 0, '+'],
+          ['\n9 of 10', 1, 1, '10'],
+        ]) {
+          const i = ta.value.indexOf(find)
+          if (i < 0) continue
+          let v = ta.value.slice(0, i + at) + ta.value.slice(i + at + del)
+          if (del) {
+            ta.value = v
+            check()
+            await wait(160)
+          }
+          for (let k = 1; k <= ins.length; k++) {
+            if (id !== me) return
+            ta.value = v.slice(0, i + at) + ins.slice(0, k) + v.slice(i + at)
+            check()
+            await wait(160)
+          }
+        }
+      }
+      $('#fg-a').onclick = () => edit()
+      $('#fg-x').onclick = () => {
+        me++
+        ta.value = TXT
+        check()
+      }
+    }
+
+    const say = (t) =>
+      t
+        .split('\n')
+        .map((l) => l && `<em class="say">${esc(l)}</em>`)
+        .join('\n')
+    Term($('#term'), {
+      pick: () =>
+        `<b>curl -H 'accept: application/json' https://api.qa/${esc(host(first))}</b>\n\n${P.paint(J({ $type: 'VerificationReport', target: first.target, grade: first.grade, axScore: { points: first.axScore.points, max: first.axScore.max }, attested: first.attested }))}\n\n${say('Read the grade first. Connect only if it’s good enough for the job.')}`,
+      build: () =>
+        say('Before you tell me the API is finished, grade it:\n\n') +
+        '<b>npx autonomous-qa http://localhost:8787</b>' +
+        say(
+          '\n\nFix every no, and run it again. Don’t publish anything that isn’t true to turn a no into a yes: that caps the grade at a C.\n\nWhen it’s deployed, run:\n\n',
+        ) +
+        '<b>curl https://api.qa/&lt;your-domain&gt;</b>' +
+        say('\n\nFinished means an A or better from api.qa. Your own tests passing doesn’t count.'),
+      ship: () =>
+        '<b>npx autonomous-qa spec-digest spec.json</b>\n' +
+        say('Gives you the fingerprint of your own rules. Keep it somewhere the agent can’t edit.\n\n') +
+        '<b>npx autonomous-qa verify https://your-domain.com \\\n  --spec spec.json \\\n  --expect-digest &lt;fingerprint&gt;</b>\n' +
+        say('Exits with 0 only when everything in your rules passes.\nIf spec.json changes by one letter, nothing runs.'),
+      tool: () =>
+        say('Add this to your agent’s MCP settings.\n\n') +
+        P.paint(P.MCP) +
+        say('\n\nIt gets three tools:\n\n') +
+        '<b>verify_domain</b>' +
+        esc('  Grades a domain\n') +
+        '<b>discover_domain</b>' +
+        esc('  Lists what a domain has for agents\n') +
+        '<b>verify_pinned_spec</b>' +
+        esc('  Checks a domain against your rules'),
+    }).run(true)
+    if ($('#wat-t'))
+      bind($('#wat-t'), (i) => {
+        $('#wat-s').dataset.file = i ? 'Sent to your webhook' : 'POST https://api.qa/monitors'
+        $('#wat-s pre').innerHTML = P.paint(i ? P.WATCH_GET : P.WATCH_SEND)
+      })
+  }
+  /* in the dark both materials are dark, so the letters have to carry the join */
+  const EDGE = { fill: PAPER, under: DK, text: () => (AX.dark() ? '#8B8A84' : ''), knock: () => (AX.dark() ? '#8B8A84' : '#232323') }
+  const tear = (c) =>
+    c._e ||
+    (c._e = AX.edge(
+      c,
+      WORDS,
+      c.classList.contains('foot')
+        ? { fill: DK, under: PAPER, last: true, text: EDGE.text, knock: () => (AX.dark() ? '#8B8A84' : '#EFEEE9') }
+        : { ...EDGE, up: c.classList.contains('up') },
+    ))
+  const hook = (f) => {
+    if (f._h) return
+    f._h = 1
+    f.addEventListener('submit', (e) => {
+      e.preventDefault()
+      const i = $('input', f),
+        d = domain(i.value)
+      if (!d) {
+        i.focus()
+        i.setAttribute('aria-invalid', 'true')
+        i.value = ''
+        i.placeholder = 'Such as api.qa'
+        return
+      }
+      i.removeAttribute('aria-invalid')
+      i.value = d
+      if (phone()) i.blur()
+      if (runHome) {
+        $('#dom').value = d
+        runHome(d, $('.goo', f))
+      } else {
+        $('.goo', f).setAttribute('aria-busy', 'true')
+        location.href = '/' + d
+      }
+    })
+  }
+  /* whatever a new page brings with it */
+  const fold = (m) =>
+    $$('.fold6 details', m).forEach((d) => {
+      d.open = !phone()
+    })
+  /* Code windows. Code keeps its lines, so a window scrolls sideways as well as down, and fades on whichever side has more.
+   On a phone a window shows all of its code if it's near the limit, scrolls if it's past it, and gets a Show more only when it's really long */
+  function cue(p) {
+    p.toggleAttribute('data-more', p.scrollHeight - p.scrollTop - p.clientHeight > 6)
+    p.toggleAttribute('data-side', p.scrollWidth - p.scrollLeft - p.clientWidth > 6)
+  }
+  const WIN = '.gterm,.snip,.screen',
+    cues = new ResizeObserver((e) => e.forEach((x) => cue(x.target))),
+    grown = new MutationObserver((l) =>
+      new Set(l.map((m) => (m.target.closest ? m.target : m.target.parentElement).closest('pre'))).forEach((p) => {
+        if (!p) return
+        cue(p)
+        const b = p.closest(WIN)
+        clearTimeout(p._t)
+        p._t = setTimeout(() => {
+          b && shut(b)
+          b && tall(b)
+          cue(p)
+        }, 60)
+      }),
+    )
+  function shut(b) {
+    const m = $('.gmore', b)
+    b.classList.remove('all')
+    if (m) {
+      m.textContent = 'Show more'
+      m.setAttribute('aria-expanded', 'false')
+    }
+  }
+  function more(box, p, b) {
+    b.type = 'button'
+    b.className = 'gmore'
+    b.textContent = 'Show more'
+    b.setAttribute('aria-expanded', 'false')
+    b.onclick = () => {
+      if (box.classList.contains('all')) {
+        shut(box)
+        p.scrollTop = 0
+        if (box.getBoundingClientRect().top < 60) to(box)
+      } else {
+        box.classList.add('all')
+        b.textContent = 'Show less'
+        b.setAttribute('aria-expanded', 'true')
+      }
+      cue(p)
+    }
+    return b
+  }
+  function tall(b) {
+    const p = $('pre', b)
+    if (!p || !p.offsetParent || b.classList.contains('all')) return
+    b.classList.remove('full', 'clip')
+    if (!phone()) return
+    const cap = parseFloat(getComputedStyle(p).maxHeight),
+      h = p.scrollHeight
+    if (h <= cap * 1.2) b.classList.add('full')
+    else if (h > cap * (b.matches('.gterm') ? 1.2 : 2)) {
+      if (!$('.gmore', b)) b.append(more(b, p, document.createElement('button')))
+      b.classList.add('clip')
+    }
+  }
+  function windows(m) {
+    $$('.gterm pre,.snip pre,.screen pre,.ev pre,.btn.raw>span', m).forEach((p) => {
+      if (!p._w) {
+        p._w = 1
+        p.addEventListener('scroll', () => cue(p), { passive: true })
+        cues.observe(p)
+        if (p.matches('pre')) {
+          grown.observe(p, { childList: true, subtree: true })
+          if (!p.hasAttribute('tabindex')) p.tabIndex = 0
+        }
+      }
+      cue(p)
+    })
+  }
+  const clip = (m) => {
+    $$(WIN, m).forEach(tall)
+    windows(m)
+  }
+  /* the headline is as wide as the page. If anything makes the text larger than it was set, it's brought back until it fits */
+  const fit = () =>
+    $$('.hh h1').forEach((h) => {
+      h.style.fontSize = ''
+      const pc = getComputedStyle(h.parentElement),
+        cw = h.parentElement.clientWidth - parseFloat(pc.paddingLeft) - parseFloat(pc.paddingRight)
+      for (let i = 0; i < 5 && h.offsetParent; i++) {
+        const r = document.createRange()
+        r.selectNodeContents(h)
+        const n = r.getBoundingClientRect().width
+        const w = cw * 1.025
+        if (n <= w) break
+        h.style.fontSize = (((parseFloat(h.style.fontSize || getComputedStyle(h).fontSize) * w) / n) * 0.995).toFixed(2) + 'px'
+      }
+    })
+  fit()
+  document.fonts.ready.then(fit)
+  addEventListener('load', () => setTimeout(fit, 300))
+  new ResizeObserver(fit).observe($('.hh') || document.body)
+  let foldW = innerWidth
+  addEventListener('resize', () => {
+    if (innerWidth === foldW) return
+    foldW = innerWidth
+    fold(document)
+    clip(document)
+  })
+  const dress = (m) => {
+    fold(m)
+    requestAnimationFrame(() => clip(m))
+    $$('.goo', m).forEach((b) => b.classList.contains('g') || goo(b))
+    $$('form[data-run]', m).forEach(hook)
+    $$('.edge', m).forEach(tear)
+    const ct = $('#cmp-t', m)
+    if (ct && !ct._b) {
+      ct._b = 1
+      bind(ct, (i) => {
+        $('#cmp', m).dataset.on = i
+      })
+    }
+    const js = $('.tocs select', m)
+    if (js)
+      js.onchange = () => {
+        const x = document.getElementById(js.value)
+        js.selectedIndex = 0
+        if (x) {
+          to(x)
+          const h = $('h2', x)
+          if (h) {
+            h.tabIndex = -1
+            h.focus({ preventScroll: true })
+          }
+        }
+      }
+  }
+  dress(document)
+
+  /* ---------- where a report comes from ----------
+   The same address anyone can curl. A report stays saved for a few minutes, and `age` says how old this one is, in seconds */
+  const ago = (s) => (s < 90 ? 'a minute ago' : `${Math.round(s / 60)} minutes ago`),
+    SAVED = 300
+  async function load(d) {
+    let res
+    try {
+      res = await fetch('/' + d, { headers: { accept: 'application/json' } })
+    } catch (e) {
+      throw new Error('The check didn’t get through. Try again in a moment.')
+    }
+    const b = await res.json().catch(() => null)
+    if (res.ok && b && b.$type === 'VerificationReport') return { r: b, age: +res.headers.get('age') || 0 }
+    if (res.status === 429 && b)
+      throw Object.assign(
+        new Error(`Someone just graded this one. Try again in ${Math.max(1, Math.ceil((b.retryAfterMs || 1000) / 1000))} seconds.`),
+        { plain: true },
+      )
+    throw new Error('The check couldn’t read that address.')
+  }
+
+  /* ---------- a report ---------- */
+  let cur = null
+  function mount(r) {
+    cur = r
+    const m = $('#report'),
+      h = host(r)
+    dress(m)
+    wire($('.gcard', m), r)
+    letter($('.gl', m), true)
+    behind(m, r)
+    const fix = $('#rp-fix'),
+      link = $('#rp-link')
+    if (fix) fix.onclick = () => copy(fix, prompt(r))
+    if (link) link.onclick = () => copy(link, 'https://api.qa/' + h)
+    /* a new run inside the first few minutes would only show this same report, so the button says when it can */
+    $$('#rp-again,[data-again]').forEach(
+      (b) =>
+        (b.onclick = async () => {
+          const left = SAVED - (Date.now() - Date.parse(r.verifiedAt)) / 1000,
+            sp = $('span', b)
+          if (left > 0 && h !== 'api.qa') {
+            if (b._w) return
+            b._w = 1
+            const was = sp.textContent
+            b.style.minWidth = b.offsetWidth + 'px'
+            await retype(sp, left > 90 ? `In ${Math.ceil(left / 60)} minutes` : `In ${Math.ceil(left)} seconds`)
+            await wait(1800)
+            await retype(sp, was)
+            b._w = 0
+            return
+          }
+          b.setAttribute('aria-busy', 'true')
+          location.href = '/?run=' + encodeURIComponent(h)
+        }),
+    )
+    if ($('#rp-f'))
+      bind($('#rp-f'), (i) => {
+        $('#rp-l').classList.toggle('noes', !!i)
+        tidy(m)
+      })
+    Seal($('#rp-c'), r.attestation ? r.attestation.reportDigest : r.discovery.evidenceDigest)
+    tidy(m)
+    clip(m)
+  }
+
+  /* ---------- the switch: this page as an agent reads it ----------
+   It's the answer this same address gives to curl. It's fetched the first time someone asks to see it */
+  const wv = $('#wipe')
+  let wf = null,
+    wp = 0
+  const W8 = WORDS.toUpperCase(),
+    wipe = async (swap) => {
+      if (reduced) return swap()
+      wv.style.display = 'block'
+      wp = 0
+      if (!wf)
+        wf = F(wv, {
+          cw: () => (phone() ? 13 : 16),
+          ch: () => (phone() ? 24 : 28),
+          A: '#232323',
+          B: '#EFEEE9',
+          fn(x, y, t, f) {
+            const e = hash(x, y) * 0.42 + (1 - y / f.rows) * 0.3 + noise(x * 0.12, y * 0.2 + wp) * 0.28,
+              on = wp <= 1 ? e < wp * 1.02 : e > (wp - 1) * 1.02
+            f.b = on ? 1 : 0
+            if (on && hash(x * 3, y) > 0.55) {
+              f.c = ci(W8[(x + y * 97) % W8.length])
+              f.a = 5
+            }
+          },
+        })
+      wf.size()
+      const go = async (a, b, ms) => {
+        const t0 = performance.now()
+        for (;;) {
+          const k = clamp((performance.now() - t0) / ms, 0, 1)
+          wp = a + (b - a) * k
+          wf.paint(performance.now() / 1000)
+          if (k === 1) return
+          await new Promise(requestAnimationFrame)
+        }
+      }
+      await go(0, 1, 360)
+      swap()
+      await new Promise(requestAnimationFrame)
+      await go(1, 2, 400)
+      wv.style.display = 'none'
+    }
+
+  let source = ''
+  const here = 'https://api.qa' + location.pathname
+  AX.reading = () => ({ url: here, md: source })
+  const read = async () => {
+    if (cur) return P.markdown(cur)
+    try {
+      return await (await fetch(location.pathname, { headers: { accept: 'text/markdown' } })).text()
+    } catch (e) {
+      return `# This page didn’t load\n\nYou can read it with: curl ${here}\n`
+    }
+  }
+  view.onclick = async () => {
+    if (AX.ui.busy() || view._w) return
+    const on = root.dataset.view !== 'agent'
+    view._w = 1
+    view.setAttribute('aria-checked', on)
+    if (on && !source) source = (await read()).trim()
+    wipe(() => setView(on))
+    view._w = 0
+  }
+
+  /* ---------- start ---------- */
+  const main = $('#home,#report,#page')
+  AX.page = main.id
+  AX.name = main.id === 'page' ? main.dataset.page : main.id === 'report' ? 'report' : ''
+  onScroll()
+  if ($('#rp-data')) mount(JSON.parse($('#rp-data').textContent))
+  if (main.id === 'home')
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('a[href="/"]') || e.metaKey || e.ctrlKey || e.shiftKey) return
+      e.preventDefault()
+      scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
+    })
+  /* back from another page: a browser can bring this one back as it was left, button still busy */
+  addEventListener('pageshow', (e) => {
+    if (e.persisted) $$('[aria-busy]').forEach((b) => b.removeAttribute('aria-busy'))
+  })
+}

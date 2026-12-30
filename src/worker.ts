@@ -26,21 +26,11 @@ import { VITEST_RUNNER, type ExecSuiteRunner } from './exec/dialect.js'
 import { unavailableExecRunner, workerLoaderExecRunner, type WorkerLoaderLike } from './exec/runner.js'
 import { verifyPinnedSpec, verifySuite, parseSuite, type PinnedReport, type SuiteReport } from './pinned.js'
 import { reportMarkdown, pinnedMarkdown, suiteMarkdown } from './render.js'
-import { landingHtml, reportPageHtml } from './views.js'
-import { sealDocument } from './icons.js'
-
-/**
- * Favicon ground + mark, kept in step with the PNG icons in src/assets.ts.
- * These duplicate --plate/--teal because a favicon has no cascade to inherit
- * from; the DUPLICATION IS THE HAZARD — the SVG favicon shipped the pre-56206a6
- * plate for several deploys while the PNG siblings moved, so the same site
- * served two favicons on two different grounds. Asserted in test/views.test.ts.
- */
-export const FAVICON_GROUND = 'oklch(0.185 0.014 210)'
-export const FAVICON_MARK = 'oklch(0.760 0.128 178)'
+import * as site from './site/serve.js'
+import { gradeImage, homeImage } from './site/share.js'
+import { favicon } from './icons.js'
 import {
   assetBytes,
-  OG_PNG_BASE64,
   APPLE_TOUCH_ICON_PNG_BASE64,
   FAVICON_PNG_BASE64,
 } from './assets.js'
@@ -110,6 +100,8 @@ import { VERIFIER_VERSION } from './verify.js'
 export { DomainCooldown } from './cooldown.js'
 
 export interface Env {
+  /** This deploy's id (`version_metadata` in wrangler.jsonc). It versions the site's scripts and styles. */
+  VERSION?: { id: string }
   /** base64 pkcs8 Ed25519 key — the held-out attestation key (Worker secret). */
   SIGNING_KEY?: string
   ALLOW_PRIVATE_TARGETS?: string
@@ -294,6 +286,8 @@ export function createApp(
     alertFetcher?: Fetcher
     /** Override the per-tick monitor cap (else env / default). */
     maxPerTick?: number
+    /** Draws an SVG as a PNG for the share images. src/entry.ts passes the real one, because it needs a .wasm file. */
+    png?: (svg: string) => Promise<Uint8Array>
     /** Injectable clock so cache TTL / age is deterministic in tests. */
     now?: () => number
   } = {},
@@ -618,10 +612,34 @@ export function createApp(
     return summary
   }
 
+  /** The home page's reports: each one as it was last seen here, or the one in the repo. */
+  const samples = (): Promise<site.Report[]> =>
+    Promise.all(
+      site.SAMPLES.map(async (known) => {
+        const seen = await cache?.getSample(site.host(known)).catch(() => null)
+        return seen && seen.verifiedAt > known.verifiedAt ? seen : known
+      }),
+    )
+  /** Keep a new report for the home page. At most once an hour, unless the grade changed, and never from a run where nothing answered. */
+  const keepSample = async (domain: string, report: VerificationReport): Promise<void> => {
+    if (!cache || !site.SAMPLES.some((s) => site.host(s) === domain)) return
+    if (site.silent(report)) return
+    try {
+      const last = await cache.getSample(domain)
+      if (last && last.grade === report.grade && now() - Date.parse(last.verifiedAt) < 3_600_000) return
+      await cache.putSample(domain, site.slim(report))
+    } catch (err) {
+      console.error(`keepSample: ${domain} not kept: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+  const version = env.VERSION?.id ?? VERIFIER_VERSION
+
   const app: App = {
     async fetch(request: Request): Promise<Response> {
       const url = new URL(request.url)
       const accept = request.headers.get('accept') ?? ''
+      /** A person's browser, rather than an agent or a script. */
+      const page = accept.includes('text/html')
       const path = url.pathname
 
       try {
@@ -736,9 +754,7 @@ export function createApp(
 
         if (request.method === 'GET' || request.method === 'HEAD') {
           if (path === '/') {
-            return accept.includes('text/html')
-              ? html(landingHtml())
-              : text(selfLlmsTxt())
+            return page ? html(site.homePage(version, await samples())) : text(selfLlmsTxt())
           }
           if (path === '/llms.txt') return text(selfLlmsTxt())
           if (path === '/.well-known/agents.json') return json(selfAgentsJson())
@@ -757,12 +773,7 @@ export function createApp(
           // be treated as a domain to verify — minting a signed Grade F report
           // (and firing a live outbound probe) on every browser visit.
           if (path === '/favicon.svg') {
-            // currentColor has nothing to inherit from in a favicon context, so
-            // the mark is resolved against the dark plate at both theme settings.
-            return asset(
-              sealDocument({ size: 32, color: FAVICON_MARK, background: FAVICON_GROUND }),
-              'image/svg+xml',
-            )
+            return asset(favicon, 'image/svg+xml')
           }
           if (path === '/favicon.ico') {
             return asset(assetBytes(FAVICON_PNG_BASE64), 'image/png')
@@ -770,9 +781,31 @@ export function createApp(
           if (path === '/apple-touch-icon.png' || path === '/apple-touch-icon-precomposed.png') {
             return asset(assetBytes(APPLE_TOUCH_ICON_PNG_BASE64), 'image/png')
           }
-          if (path === '/og.png') {
-            return asset(assetBytes(OG_PNG_BASE64), 'image/png')
+          if (path === '/robots.txt') return asset(site.ROBOTS, 'text/plain; charset=utf-8', { 'cache-control': 'public, max-age=3600' })
+          if (path === '/sitemap.xml') return asset(site.sitemap(), 'application/xml; charset=utf-8', { 'cache-control': 'public, max-age=3600' })
+
+          // Share images. One for the site, and one for each report that's saved
+          // right now. Asking for a picture never starts a check.
+          const picture = path === '/og.png' ? 'home' : /^\/og\/(.+)\.png$/.exec(path)?.[1]
+          if (picture && opts.png) {
+            // Only a domain is looked up. Any other name gets the site's own picture, and never reaches KV, which refuses a long key.
+            const named = picture.length < 254 && DOMAIN_ROUTE.test(`/${picture}`)
+            const report = !named ? undefined
+              : (await cache?.getDomain(picture, now()))?.report ?? (await samples()).find((s) => site.host(s) === picture)
+            const bytes = await opts.png(report && !site.silent(report) ? gradeImage(report) : homeImage())
+            // `?v=` is the report's fingerprint, so that picture never changes.
+            const fixed = report && url.searchParams.get('v') === site.fingerprint(report)
+            return asset(bytes, 'image/png', { 'cache-control': fixed ? 'public, max-age=31536000, immutable' : `public, max-age=${picture === 'home' ? 86400 : 300}` })
           }
+
+          // The rest of the site: the checks, how it works, docs, pricing, legal.
+          if (path.length > 1 && path.endsWith('/')) {
+            const to = path.replace(/\/+$/, '')
+            if (site.sitePage(to.slice(1), version) || DOMAIN_ROUTE.test(to)) return Response.redirect(`${url.origin}${to}${url.search}`, 308)
+          }
+          if (path === '/terms' || path === '/privacy') return Response.redirect(`${url.origin}/legal#${path.slice(1)}`, 308)
+          const found = site.sitePage(path.slice(1), version)
+          if (found) return page ? html(found.html) : text(found.md)
 
           const domain = path === '/self' ? 'api.qa' : DOMAIN_ROUTE.exec(path)?.[1]
           if (domain) {
@@ -783,7 +816,7 @@ export function createApp(
             let staleHit: CacheHit<VerificationReport> | null = null
             if (!bypass && cache) {
               const hit = await cache.getDomain(domain, now())
-              if (hit?.fresh) return respondReport(hit.report, accept, { cache: 'HIT', ageMs: hit.ageMs })
+              if (hit?.fresh) return respondReport(hit.report, accept, version, { cache: 'HIT', ageMs: hit.ageMs })
               staleHit = hit
             }
 
@@ -792,26 +825,34 @@ export function createApp(
               const decision = await cooldown.reserve(hostKey(domain))
               if (!decision.allowed) {
                 if (staleHit)
-                  return respondReport(staleHit.report, accept, {
+                  return respondReport(staleHit.report, accept, version, {
                     cache: 'STALE',
                     ageMs: staleHit.ageMs,
                     retryAfterMs: decision.retryAfterMs,
                   })
+                if (page) return html(site.busyPage(domain, decision.retryAfterMs, version), 429, cacheHeaders({ retryAfterMs: decision.retryAfterMs }))
                 return cooldownResponse(decision, domain)
               }
             }
 
             // 3. Probe fresh, judge, attest, and cache.
-            const report = await verifyTarget(`https://${domain}`, {
-              mode: 'remote',
-              fetcher: routed,
-              delayMs: isSelf ? 0 : externalDelayMs,
-              signingKeys: await keys(),
-              allowPrivateTargets: env.ALLOW_PRIVATE_TARGETS === 'true',
-              execRunner,
-            })
-            if (!bypass && cache) await cache.putDomain(domain, report, now())
-            return respondReport(report, accept, { cache: bypass ? undefined : 'MISS' })
+            const run = async (): Promise<VerificationReport> => {
+              const report = await verifyTarget(`https://${domain}`, {
+                mode: 'remote',
+                fetcher: routed,
+                delayMs: isSelf ? 0 : externalDelayMs,
+                signingKeys: await keys(),
+                allowPrivateTargets: env.ALLOW_PRIVATE_TARGETS === 'true',
+                execRunner,
+              })
+              if (!bypass && cache) await cache.putDomain(domain, report, now())
+              await keepSample(domain, report)
+              return report
+            }
+            const meta: CacheMeta = { cache: bypass ? undefined : 'MISS' }
+            if (!page || accept.includes('application/json')) return respondReport(await run(), accept, version, meta)
+            // Awaited, so a check that breaks is answered by the `catch` below like everything else here.
+            return await respondWhenDone(run(), domain, request.headers.get('sec-fetch-mode') === 'navigate', version, meta)
           }
         }
 
@@ -877,18 +918,18 @@ export function createApp(
           let staleHit: CacheHit<VerificationReport> | null = null
           if (!bypass && cache) {
             const hit = await cache.getDomain(body.target, now())
-            if (hit?.fresh) return respondReport(hit.report, accept, { cache: 'HIT', ageMs: hit.ageMs })
+            if (hit?.fresh) return respondReport(hit.report, accept, version, { cache: 'HIT', ageMs: hit.ageMs }, reportMarkdown)
             staleHit = hit
           }
           if (!bypass && cooldown) {
             const decision = await cooldown.reserve(hostKey(body.target))
             if (!decision.allowed) {
               if (staleHit)
-                return respondReport(staleHit.report, accept, {
+                return respondReport(staleHit.report, accept, version, {
                   cache: 'STALE',
                   ageMs: staleHit.ageMs,
                   retryAfterMs: decision.retryAfterMs,
-                })
+                }, reportMarkdown)
               return cooldownResponse(decision, body.target)
             }
           }
@@ -901,7 +942,7 @@ export function createApp(
             execRunner,
           })
           if (!bypass && cache) await cache.putDomain(body.target, report, now())
-          return respondReport(report, accept, { cache: bypass ? undefined : 'MISS' })
+          return respondReport(report, accept, version, { cache: bypass ? undefined : 'MISS' }, reportMarkdown)
         }
 
         if (request.method === 'POST' && path === '/suite') {
@@ -1161,6 +1202,8 @@ export function createApp(
           return json(await rejudge(report))
         }
 
+        if (request.method === 'GET' && page) return html(site.lostPage(version).html, 404)
+        if (request.method === 'GET' && accept.includes('text/markdown')) return text(site.lostPage(version).md, 404)
         return json({ error: 'not found', see: `${SELF_ORIGIN}/llms.txt` }, 404)
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err)
@@ -1309,21 +1352,21 @@ function preferCode(prefer: string | null): string | undefined {
 function text(body: string, status = 200, extra: Record<string, string> = {}): Response {
   return new Response(body, {
     status,
-    headers: { 'content-type': 'text/markdown; charset=utf-8', link: LINKSET, 'access-control-allow-origin': '*', ...extra },
+    headers: { 'content-type': 'text/markdown; charset=utf-8', link: LINKSET, vary: 'accept', 'access-control-allow-origin': '*', ...extra },
   })
 }
 
-function html(body: string, status = 200, extra: Record<string, string> = {}): Response {
+function html(body: string | ReadableStream<Uint8Array>, status = 200, extra: Record<string, string> = {}): Response {
   return new Response(body, {
     status,
-    headers: { 'content-type': 'text/html; charset=utf-8', link: LINKSET, 'access-control-allow-origin': '*', ...extra },
+    headers: { 'content-type': 'text/html; charset=utf-8', link: LINKSET, vary: 'accept', 'access-control-allow-origin': '*', ...extra },
   })
 }
 
 function json(body: unknown, status = 200, extra: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body, null, 2), {
     status,
-    headers: { 'content-type': 'application/json; charset=utf-8', link: LINKSET, 'access-control-allow-origin': '*', ...extra },
+    headers: { 'content-type': 'application/json; charset=utf-8', link: LINKSET, vary: 'accept', 'access-control-allow-origin': '*', ...extra },
   })
 }
 
@@ -1357,11 +1400,59 @@ function cacheHeaders(meta?: CacheMeta): Record<string, string> {
   return h
 }
 
-function respondReport(report: VerificationReport, accept: string, meta?: CacheMeta): Response {
+/**
+ * A report, in the reader's format. `markdown` is the site's words for
+ * GET /{domain}, the address the pages show. POST /verify passes the checker's
+ * own (src/render.ts), so a script that posts gets what it always has.
+ */
+function respondReport(
+  report: VerificationReport,
+  accept: string,
+  version: string,
+  meta?: CacheMeta,
+  markdown: (report: VerificationReport) => string = site.reportMd,
+): Response {
   const headers = cacheHeaders(meta)
   if (accept.includes('application/json')) return json(report, 200, headers)
-  if (accept.includes('text/html')) return html(reportPageHtml(report), 200, headers)
-  return text(reportMarkdown(report), 200, headers)
+  if (accept.includes('text/html')) return html(site.reportPage(report, version), 200, headers)
+  return text(markdown(report), 200, headers)
+}
+
+/** How long a browser looks at a blank tab before it gets the top of the page. */
+const SHOW_AFTER_MS = 350
+
+/**
+ * A report page for a check that's still running. It takes seconds, so a
+ * browser that opened the address gets the top of the page first, with a card
+ * that says it's asking, and the report on the same page when it's done.
+ * Anything else (a crawler, a link preview) waits for the whole page, because
+ * it only reads the start of it.
+ */
+async function respondWhenDone(job: Promise<VerificationReport>, domain: string, browser: boolean, version: string, meta: CacheMeta): Promise<Response> {
+  const done = job.then(
+    (report) => ({ report }),
+    (error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }),
+  )
+  const early = browser ? await Promise.race([done, new Promise<null>((r) => setTimeout(() => r(null), SHOW_AFTER_MS))]) : await done
+  if (early) {
+    if ('report' in early) return html(site.reportPage(early.report, version), 200, cacheHeaders(meta))
+    if (/refusing|not a valid target/.test(early.error)) return html(site.refusedPage(domain, version), 400)
+    throw new Error(early.error)
+  }
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>()
+  const out = writable.getWriter(), put = (s: string) => out.write(new TextEncoder().encode(s))
+  void (async () => {
+    try {
+      await put(site.reportStart(domain, version))
+      const end = await done
+      await put('report' in end ? site.reportRest(end.report) : site.failedRest(domain))
+      if ('error' in end) console.error(`report page for ${domain}: ${end.error}`)
+      await out.close()
+    } catch {
+      // The reader left before the check was done.
+    }
+  })()
+  return html(readable, 200, cacheHeaders(meta))
 }
 
 function respondPinned(report: PinnedReport, accept: string, meta?: CacheMeta): Response {
@@ -1392,12 +1483,12 @@ function cooldownResponse(decision: CooldownDecision, domain: string): Response 
 }
 
 /** Structural subset of Cloudflare's `ScheduledEvent`. */
-interface ScheduledEventLike {
+export interface ScheduledEventLike {
   scheduledTime: number
   cron?: string
 }
 /** Structural subset of Cloudflare's `ExecutionContext`. */
-interface ExecutionContextLike {
+export interface ExecutionContextLike {
   waitUntil(promise: Promise<unknown>): void
 }
 

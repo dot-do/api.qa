@@ -82,7 +82,9 @@ describe('enrollment config: wrangler.jsonc enables what the runner feature-dete
 
 describe('the entry split: cloudflare:workers stays out of the vitest graph', () => {
   it('src/entry.ts re-exports the default handler, BOTH DO classes, and SuiteGateway', () => {
-    expect(entryText).toMatch(/export \{ default \} from '\.\/worker\.js'/)
+    // The default handler is the worker's own, with the share-image renderer passed in.
+    expect(entryText).toMatch(/import worker, \{ createApp[^}]*\} from '\.\/worker\.js'/)
+    expect(entryText).toMatch(/export default \{\s*\.\.\.worker,/)
     expect(entryText).toMatch(/export \{ DomainCooldown, MonitorSchedulerDO \} from '\.\/worker\.js'/)
     expect(entryText).toMatch(/export \{ SuiteGateway \} from '\.\/exec\/gateway\.js'/)
   })
