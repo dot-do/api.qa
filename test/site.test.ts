@@ -258,6 +258,26 @@ describe('a check that takes a while', () => {
     expect(rest.trimEnd()).toMatch(/<\/html>$/)
   }, 20_000)
 
+  it('puts the same field behind the top of the page with a report, without one, and while it waits', async () => {
+    // The script draws the field in the .glow layer. A top without the layer is flat and still.
+    const tops = (html: string): string[] => html.match(/<section class="rh[^"]*">.{0,40}/g) ?? []
+    const cooldown = new MemoryCooldown(60_000)
+    await cooldown.reserve('busy.example')
+    const down: Fetcher = () => Promise.reject(new Error('connection refused'))
+    const pages: [string, string, number][] = [
+      ['a report', await text(app(), '/good.example'), 1],
+      ['nothing answered', await text(app({ externalFetcher: down }), '/down.example'), 1],
+      ['cooling down', await text(app({ cooldown }), '/busy.example'), 1],
+      ['a private address', await text(app(), '/localhost.local'), 1],
+      ['waiting, then a report', await (await get(app({ externalFetcher: slow() }), '/good.example', browser)).text(), 2],
+      ['waiting, then nothing', await (await get(app({ externalFetcher: slow(true) }), '/good.example', browser)).text(), 2],
+    ]
+    for (const [name, html, n] of pages) {
+      expect(tops(html), name).toHaveLength(n)
+      for (const top of tops(html)) expect(top, name).toMatch(/^<section class="rh dk down"><div class="glow"/)
+    }
+  }, 20_000)
+
   it('gives a link preview the whole page at once, because it only reads the title', async () => {
     const html = await text(app({ externalFetcher: slow() }), '/good.example')
     expect(html).toContain('<title>good.example gets an A+ from api.qa</title>')

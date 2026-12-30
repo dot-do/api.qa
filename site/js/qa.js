@@ -1123,6 +1123,11 @@
   AX.name = main.id === 'page' ? main.dataset.page : main.id === 'report' ? 'report' : ''
   onScroll()
   if ($('#rp-data')) mount(JSON.parse($('#rp-data').textContent))
+  else if ($('.rh .glow', main)) {
+    /* a report page with no report on it: the same field behind it, in no grade's color, set in the ten questions */
+    glow = new AX.Glow(WORDS)
+    glow.mount($('.rh .glow', main), '', WORDS)
+  }
   if (main.id === 'home')
     document.addEventListener('click', (e) => {
       if (!e.target.closest('a[href="/"]') || e.metaKey || e.ctrlKey || e.shiftKey) return

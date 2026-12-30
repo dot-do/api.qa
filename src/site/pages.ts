@@ -616,9 +616,9 @@ ${end('Grade another.', '', 'dom3')}
 </main>`
 }
 
-/** The top of a report with nothing in it yet: the domain, and an empty card that says what's going on. */
+/** The top of a report with nothing in it yet: the domain, and an empty card that says what's going on. The same field is behind it as behind a grade, in no grade's color. */
 const empty = (h: string, say: string, acts: string, none = false) =>
-  `<section class="rh dk down"><div class="wrap"><div class="rtop"><div class="rcopy"><p class="crumb"><a href="${H('top')}">api.qa</a><span>Report</span></p><h1 id="start" tabindex="-1"${h.length > 26 ? ' class="s"' : h.length > 16 ? ' class="m"' : ''} style="--n:${Math.max(6, h.length)}">${esc(h).replace(/\./g, '<wbr>.')}</h1><p class="sn">${esc(say)}</p>${acts ? `<div class="acts">${acts}</div>` : ''}</div><article class="gcard pp wait${none ? ' none' : ''}"><header><span class="raw">api.qa/${esc(h)}</span></header><div class="gtop"><div class="gl"><b>?</b></div><p class="gn"><b>–</b><span>of ${CHECKS.length}</span></p></div><div class="cells">${'<i></i>'.repeat(CHECKS.length)}</div><p class="gsay">${none ? 'No report yet.' : 'The answers will be here in a moment.'}</p></article></div></div></section>`
+  `<section class="rh dk down"><div class="glow" aria-hidden="true"></div><div class="wrap"><div class="rtop"><div class="rcopy"><p class="crumb"><a href="${H('top')}">api.qa</a><span>Report</span></p><h1 id="start" tabindex="-1"${h.length > 26 ? ' class="s"' : h.length > 16 ? ' class="m"' : ''} style="--n:${Math.max(6, h.length)}">${esc(h).replace(/\./g, '<wbr>.')}</h1><p class="sn">${esc(say)}</p>${acts ? `<div class="acts">${acts}</div>` : ''}</div><article class="gcard pp wait${none ? ' none' : ''}"><header><span class="raw">api.qa/${esc(h)}</span></header><div class="gtop"><div class="gl"><b>?</b></div><p class="gn"><b>–</b><span>of ${CHECKS.length}</span></p></div><div class="cells">${'<i></i>'.repeat(CHECKS.length)}</div><p class="gsay">${none ? 'No report yet.' : 'The answers will be here in a moment.'}</p></article></div></div></section>`
 /** What a browser shows while a check runs. The report takes its place on the same page. */
 export const waiting = (h: string) =>
   `<main id="wait" class="rep">${empty(h, 'We’re asking it what an agent would ask. It takes a few seconds.', '')}</main>`
