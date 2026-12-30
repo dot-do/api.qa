@@ -75,17 +75,22 @@ such as A-.
   from `/{domain}` are as they were: only a browser that's navigating (or the home
   page's own script, which sends `x-watch: 1`) is told. That one response is sent
   with `cache-control: no-store, no-transform` so nobody on the way packs the lines
-  together and delivers them at the end. When the report arrives the wait prints
-  its first lines, lets go, and the answers land on the card (`site/js/qa.js`, "a
-  check that was running"). With reduced motion the report simply takes its place.
-  Without a script the window isn't shown.
+  together and delivers them at the end. When the report arrives it is shown at
+  once: the name and the card stay where they are, the window goes, and the
+  report's own words come in where it was (`site/js/qa.js`, "a check that was
+  running"). Nothing is held back to finish a sequence, and a check quick enough
+  that no wait was shown gets the report page as it always was. With reduced
+  motion the report simply takes its place. Without a script the window isn't
+  shown.
 - **Typing a domain goes to that domain's page.** Every form is a real one
   (`action="/"`, `name="domain"`), so without a script the browser asks for
   `/?domain=…` and is sent on to `/{domain}`; `/?run=…` is sent on the same way.
   On the home page the check runs where it was typed (the same window, the same
-  lines), and when the report is ready the page moves into `/{domain}`. Nothing is
-  added to the home page's three reports. The check runs once: the report page
-  that opens is the saved one.
+  lines), and when the report is ready the page moves into `/{domain}`: the card
+  travels to its place on the report page. A report that's already saved comes
+  back at once, so the page goes straight to it without showing a check that
+  isn't being made. Nothing is added to the home page's three reports. The check
+  runs once: the report page that opens is the saved one.
 - **When nothing answers, people get a page that says so,** because it's usually a
   typo. The JSON still has the F.
 - **`Vary: accept`** on every answer. Without it, going back in a browser can show

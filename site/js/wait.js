@@ -15,7 +15,7 @@ function go() {
     card = m.querySelector('.gcard'),
     d = card.querySelector('.raw').textContent
   /* hold: the wait stays until qa.js has shown it out. Without motion the report simply takes its place */
-  const live = (AX.live = { glow: null, hold: !AX.reduced, done: false })
+  const live = (AX.live = { glow: null, hold: !AX.reduced, done: false, at: performance.now() })
   if (live.hold) root.classList.add('live')
   try {
     const glow = new AX.Glow(`GET ${d} `)
@@ -27,10 +27,7 @@ function go() {
   } catch (e) {
     live.glow = null
   }
-  const print = asks(term.querySelector('pre'), term.querySelector('.gbar'), {
-    glow: () => (live.done ? null : live.glow),
-    from: card.querySelector('.cells'),
-  })
+  const print = asks(term.querySelector('pre'), term.querySelector('.gbar'))
   const hear = (e) => {
     if (e === 0) {
       live.done = true

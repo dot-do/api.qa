@@ -261,6 +261,15 @@ section > .wrap > .acts {
   color: var(--fg);
   overflow-wrap: anywhere;
 }
+/* side by side on the home page, the card starts where the tabs beside it start and no higher: its heading is as tall as they are */
+@media (min-width: 941px) {
+  .slab {
+    grid-template-rows: 46px minmax(0, 1fr);
+  }
+  .slab .gcard header {
+    height: 46px;
+  }
+}
 .gcard time {
   flex: none;
 }
@@ -2267,10 +2276,16 @@ details[open] > summary .pm .v {
   min-height: 100vh;
   min-height: 100svh;
 }
-@media (min-width: 941px) {
+@media (min-width: 861px) {
   .rtop .gcard.wait:not(.none) {
     min-height: 529px;
   }
+}
+/* on a report's page the card keeps only its close shadow. The long one is the home page's, where the card stands on the
+   window beside it. Here it fell on the strip underneath, and while a check ran, or when nothing answered, there was no
+   strip yet and all of it showed, then went as the report arrived */
+.rtop .gcard {
+  box-shadow: 0 18px 36px -22px rgba(0, 0, 0, 0.5);
 }
 /* a check that's running: under the words, the home page's window. It shows each request as the check makes it (wait.js).
    Without a script nothing would ever print in it, so it isn't there */
@@ -2285,14 +2300,51 @@ details[open] > summary .pm .v {
 html:not(.js) .asks {
   display: none;
 }
-.asks .l em {
-  color: var(--fg);
+/* beside the card, the name and the words stand exactly where the report has them, so nothing moves when it arrives. The
+   window starts where the report's buttons will be and ends where its strip will (104px under the card): it is counted
+   as the buttons' height (48px under a 30px gap) when the words are centred against the card, and takes the room below that */
+@media (min-width: 861px) {
+  #wait .rcopy {
+    justify-content: flex-start;
+  }
+  #wait .rcopy::before {
+    content: '';
+    flex: 1 1 0;
+  }
+  html.js #wait .asks {
+    flex: 1 1 152px;
+    height: auto;
+    min-height: 220px;
+    margin-bottom: -104px;
+  }
+  html:not(.js) #wait .rcopy::after {
+    content: '';
+    flex: 1 1 0;
+  }
 }
-.asks .l i {
+/* beside the card the window can be narrow. A line too long for it turns under its own address, clear of the numbers, so
+   the answer at its end is never off to the side */
+@media (min-width: 601px) {
+  #wait .asks .rq {
+    white-space: pre-wrap;
+    width: 0;
+    min-width: 100%;
+    padding-left: calc(88px + 4ch);
+    text-indent: calc(-88px - 4ch);
+  }
+  #wait .asks .rq::before {
+    text-indent: 0;
+  }
+}
+/* a request in a window, on the home page or here: what it asked for is quieter than the address, what came back is louder */
+.gterm .rq > i {
   font-style: normal;
   color: var(--mut);
 }
-.asks .l em.n {
+.gterm .rq > em {
+  color: var(--fg);
+}
+.gterm .rq > em.n {
   color: var(--fail);
 }
 .asks .gbar span + span {
@@ -2323,7 +2375,7 @@ html.handing main:not(#wait) .rh > .wrap {
    and what the report says comes in where it was */
 #wait.out :is(.sn, .asks) {
   opacity: 0;
-  transition: opacity 0.22s;
+  transition: opacity 0.12s;
 }
 .rep.in .rcopy > :not(.crumb, h1),
 .rep.in .gcard :is(header time, .gft),
@@ -2339,17 +2391,24 @@ html.handing main:not(#wait) .rh > .wrap {
     transform: translateY(10px);
   }
 }
-/* moving into a report from our own form: the card and the window travel to where the report's page has them, and the rest fades across */
+/* moving into a report from our own form: the card travels to where the report's page has it, and the rest fades across */
 #slab-c .gcard,
 .rep .rtop .gcard {
   view-transition-name: card;
 }
-#sbody,
-.asks {
-  view-transition-name: term;
-}
-html.landed #wait :is(.gcard, .asks) {
+html.landed #wait .gcard {
   view-transition-name: none;
+}
+/* the card moves the way everything else here does, and the page it leaves is gone before the new one's words are up, so the two headings never sit on each other */
+::view-transition-group(card) {
+  animation-duration: 0.42s;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+::view-transition-old(root) {
+  animation-duration: 0.14s;
+}
+::view-transition-new(root) {
+  animation-duration: 0.3s;
 }
 /* a long domain in a sentence breaks where it has to */
 .gsay,

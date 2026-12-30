@@ -35,11 +35,15 @@
     navHold(900)
     el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start', ...o })
   }
-  /* to a domain's report. With `move`, and where the browser can, the page moves into it: the card and the window travel across
+  /* to a domain's report. With `move`, and where the browser can, the page moves into it: the card travels across
      (qa.css, "moving into a report"). The report's page says it takes part; this one says so only now, so no other link does it.
      Only for a report that's ready: a browser that's told to move keeps the old page up until the new one has all arrived */
   const visit = (d, move) => {
-    if (move && !reduced && !$('#moves')) document.head.insertAdjacentHTML('beforeend', '<style id="moves">@view-transition{navigation:auto}</style>')
+    if (move && !reduced && !$('#moves')) {
+      document.head.insertAdjacentHTML('beforeend', '<style id="moves">@view-transition{navigation:auto}</style>')
+      /* a browser only knows the page takes part once it has worked the styles out again, so it's made to, before leaving */
+      void root.offsetWidth
+    }
     location.href = '/' + d
   }
   document.addEventListener('click', (e) => {
@@ -511,31 +515,43 @@
     /* someone typed a domain. Its check runs here: the card empties and the window prints each request as the check makes it
        (asks.js, the same as on a report's own page). When the report is ready the page moves into it, at that domain's address.
        Nothing is added here: the three reports above are the home page's own */
+    let asking = false
     runHome = async (d, btn) => {
       if (busy) return
       /* our own report is never a saved one, so asking here and then again on its page would be two checks */
       if (d === 'api.qa') return visit(d)
       busy = true
-      ++id
       btn && btn.setAttribute('aria-busy', 'true')
-      pick(d)
-      dEl.textContent = d
-      note.textContent = 'Asking'
-      if (glow) {
-        glow.set('', false, cbox)
-        glow.scan(true)
+      /* only a check that's really being made is shown being made. A report that's already saved comes back at once, and
+         then the page goes straight to it without emptying the card for a moment first */
+      const show = () => {
+        if (asking) return
+        asking = true
+        ++id
+        pick(d)
+        dEl.textContent = d
+        note.textContent = 'Asking'
+        if (glow) {
+          glow.set('', false, cbox)
+          glow.scan(true)
+        }
+        if (innerWidth > 940 && !slab.style.minHeight) slab.style.minHeight = slab.offsetHeight + 'px'
+        cbox.innerHTML = `<article class="gcard pp wait"><header><span class="raw">api.qa/${esc(d)}</span></header><div class="gtop"><div class="gl"><b>?</b></div><p class="gn"><b>–</b><span>of 10</span></p></div><div class="cells">${'<i></i>'.repeat(10)}</div><p class="gsay">Asking ${esc(d)}. This takes a few seconds.</p></article>`
+        tidy(cbox)
+        pre.innerHTML = ''
+        /* the window has to be in sight for its whole height, since the requests print down it. On a wide screen the page
+           moves no further than that takes, so the form that was just used stays in sight above it when there's room */
+        const at = slab.getBoundingClientRect()
+        if (phone()) to(slab)
+        else if (at.top < 84 || at.bottom > innerHeight - 16) {
+          navHold(900)
+          scrollBy({ top: at.height > innerHeight - 100 || at.top < 84 ? at.top - 84 : at.bottom - innerHeight + 16, behavior: reduced ? 'auto' : 'smooth' })
+        }
       }
-      if (innerWidth > 940 && !slab.style.minHeight) slab.style.minHeight = slab.offsetHeight + 'px'
-      cbox.innerHTML = `<article class="gcard pp wait"><header><span class="raw">api.qa/${esc(d)}</span></header><div class="gtop"><div class="gl"><b>?</b></div><p class="gn"><b>–</b><span>of 10</span></p></div><div class="cells">${'<i></i>'.repeat(10)}</div><p class="gsay">Asking ${esc(d)}. This takes a few seconds.</p></article>`
-      tidy(cbox)
-      pre.innerHTML = ''
-      {
-        const y = slab.getBoundingClientRect().top
-        if (phone() || y < 60 || y > innerHeight * 0.62) to(slab)
-      }
+      /* a connection slow enough to keep even the first of it back is a wait too */
+      const late = setTimeout(show, 700)
       /* the page a browser would get, read as it arrives: the requests first, the report at the end */
-      const hear = AX.asks(pre, note, { glow: () => glow, from: $('.cells', cbox) })
-      let r = null
+      const hear = AX.asks(pre, note)
       try {
         const res = await fetch('/' + d, { headers: { accept: 'text/html', 'x-watch': '1' }, cache: 'no-store' })
         if (res.ok && res.body) {
@@ -548,37 +564,25 @@
             const { done, value } = await from.read()
             if (done) break
             all += text.decode(value, { stream: true })
+            if (!asking && all.includes('id="wait"')) show()
             told.lastIndex = at
             for (let m; (m = told.exec(all)); ) {
               at = told.lastIndex
               hear(JSON.parse(m[1]))
             }
           }
-          const m = /<script type="application\/json" id="rp-data">(.*?)<\/script>/s.exec(all)
-          if (m) r = JSON.parse(m[1])
         }
-      } catch (e) {
-        r = null
-      }
-      /* the first lines of the answer, then the page that has all of it */
-      if (r && !P.silent(r)) {
-        const t = document.createElement('div')
-        t.innerHTML = P.answer(r)
-        for (const l of [...t.children].slice(0, 3)) {
-          l.classList.add('ln')
-          pre.append(l)
-          pre.scrollTop = pre.scrollHeight
-          await wait(90)
-        }
-        note.innerHTML = size(r)
-        await wait(560)
-      }
+      } catch (e) {}
+      clearTimeout(late)
+      /* it's ready, so on to the page that has it */
       visit(d, true)
     }
     /* back from that report: a browser can bring this page back as it was left, so it's put back to its own first report */
     addEventListener('pageshow', (e) => {
       if (!e.persisted || !busy) return
       busy = false
+      if (!asking) return
+      asking = false
       if (glow) glow.scan(false)
       slab.style.minHeight = ''
       pick(host(first))
@@ -1128,30 +1132,19 @@
     glow.scan(false)
   }
   /* ---------- a check that was running ----------
-   wait.js showed it being asked, and it's still on the screen, lying over the page that has just arrived under it. The window prints
-   the first lines of the answer, the wait goes, and the report is there with its card empty: the answers land on it as they do on the home page */
+   wait.js showed it being asked, and it's still on the screen, lying over the page that has just arrived under it.
+   The report is ready, so it's shown: what was said about the wait goes, and the report is there. Someone who watched
+   the check for a while sees the answers land on the card, as on the home page. After a short one the report is simply there */
   if (live) {
     const w = $('#wait'),
-      pre = $('.asks pre', w),
-      card = $('.rtop .gcard', main)
+      card = $('.rtop .gcard', main),
+      watched = performance.now() - live.at > 1200
     ;(async () => {
       try {
         /* the field is behind the new page now, so the wait lets it through */
         root.classList.add('handing')
-        if (cur) {
-          const t = document.createElement('div')
-          t.innerHTML = P.answer(cur)
-          for (const l of [...t.children].slice(0, 3)) {
-            l.classList.add('ln')
-            pre.append(l)
-            pre.scrollTop = pre.scrollHeight
-            await wait(90)
-          }
-          $('.gbar', w).innerHTML = `<span><b>200</b> text/markdown</span><span>${cur.requests || cur.evidence.items.length} requests</span>`
-          await wait(560)
-        } else await wait(240)
         w.classList.add('out')
-        await wait(230)
+        await wait(120)
       } finally {
         /* the name and the card are on both pages, not always at the same height: each starts where the wait had it and settles */
         const same = ['.crumb', 'h1', '.rtop .gcard'].map((q) => [$(q, main), $(q, w)]).map(([to, from]) => [to, from && to ? from.getBoundingClientRect().top - to.getBoundingClientRect().top : 0])
@@ -1163,7 +1156,7 @@
         if (cur) {
           letter($('.gl', card), true)
           if (glow) glow.set(cur.grade, false, card)
-          land(card)
+          if (watched) land(card)
         }
       }
     })()

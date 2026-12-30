@@ -1017,6 +1017,14 @@
     min-height: 0;
     height: 172px;
   }
+  /* a request's answer is the point of its line, so on a narrow screen a long line turns under its address and the answer stays in sight */
+  .gterm .rq {
+    white-space: pre-wrap;
+    width: 0;
+    min-width: 100%;
+    padding-left: 4ch;
+    text-indent: -4ch;
+  }
   .strip button {
     padding: 14px 16px 16px;
     gap: 2px;
