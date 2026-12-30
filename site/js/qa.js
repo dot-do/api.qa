@@ -35,6 +35,42 @@
     navHold(900)
     el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start', ...o })
   }
+  /* the bar out of the way while a check is shown on a screen too narrow to hold it and the check both. It's back the
+     moment the reader scrolls, reaches for it with the keyboard, or comes back to this page */
+  let tucked = null
+  const mark = (on) => {
+    try {
+      if (!!history.state?.tuck !== on) history.replaceState({ ...history.state, tuck: on ? 1 : 0 }, '')
+    } catch (e) {}
+  }
+  const untuck = () => {
+    mark(false)
+    if (!tucked) return
+    removeEventListener('scroll', tucked)
+    tucked = null
+    root.classList.remove('tuck')
+  }
+  const tuck = () => {
+    untuck()
+    const from = performance.now()
+    /* the page's own move to the check doesn't count as the reader scrolling */
+    tucked = () => performance.now() - from > 1200 && untuck()
+    addEventListener('scroll', tucked, { passive: true })
+    root.classList.add('tuck')
+    /* the page remembers it, for a reader who comes back to it from the report */
+    mark(true)
+  }
+  $('#nav').addEventListener('focusin', untuck)
+  /* back on a page that was left with its bar away, whether the browser kept the page or loaded it again: the bar is
+     there, and the page is put where the line with the form is clear of it, so the bar isn't lying over the card */
+  addEventListener('pageshow', () => {
+    if (!history.state?.tuck) return
+    untuck()
+    requestAnimationFrame(() => {
+      const line = $('#home .hsub')
+      if (line) scrollBy({ top: line.getBoundingClientRect().top - 84, behavior: 'instant' })
+    })
+  })
   /* to a domain's report. With `move`, and where the browser can, the page moves into it: the card travels across
      (qa.css, "moving into a report"). The report's page says it takes part; this one says so only now, so no other link does it.
      Only for a report that's ready: a browser that's told to move keeps the old page up until the new one has all arrived */
@@ -539,13 +575,39 @@
         cbox.innerHTML = `<article class="gcard pp wait"><header><span class="raw">api.qa/${esc(d)}</span></header><div class="gtop"><div class="gl"><b>?</b></div><p class="gn"><b>–</b><span>of 10</span></p></div><div class="cells">${'<i></i>'.repeat(10)}</div><p class="gsay">Asking ${esc(d)}. This takes a few seconds.</p></article>`
         tidy(cbox)
         pre.innerHTML = ''
-        /* the window has to be in sight for its whole height, since the requests print down it. On a wide screen the page
-           moves no further than that takes, so the form that was just used stays in sight above it when there's room */
-        const at = slab.getBoundingClientRect()
-        if (phone()) to(slab)
-        else if (at.top < 84 || at.bottom > innerHeight - 16) {
-          navHold(900)
-          scrollBy({ top: at.height > innerHeight - 100 || at.top < 84 ? at.top - 84 : at.bottom - innerHeight + 16, behavior: reduced ? 'auto' : 'smooth' })
+        /* the window should be in sight, since the requests print down it, and the line with the form above it is never
+           left half under the bar.
+           Side by side: the page moves down only until the window's foot is in view, and never past the point where
+           that line clears the bar. On a short screen the window's foot runs off the bottom instead, and its lines,
+           which print from the top, are still all there to read.
+           One above the other, with the bar floating: the card and the window can't both be seen with that line clear,
+           so the bar goes while the check runs (`tuck`) and the card takes the top of the screen.
+           A phone: its bar is the full width, and the form sits clear below it */
+        const at = slab.getBoundingClientRect(),
+          line = $('.hsub', $('#home')),
+          how = reduced ? 'auto' : 'smooth'
+        if (small()) to(slab)
+        else if (innerWidth <= 940 || !line) {
+          tuck()
+          scrollBy({ top: at.top - 16, behavior: how })
+        } else {
+          const clear = line.getBoundingClientRect().top - 84,
+            foot = at.bottom - innerHeight + 16,
+            by = Math.min(clear, Math.max(foot, 0))
+          if (Math.abs(by) > 1) {
+            navHold(900)
+            scrollBy({ top: by, behavior: how })
+            /* from far down the page what's above that line can settle at another height on the way up: once the
+               page has stopped, the line is looked at again and put clear if it isn't */
+            const rest = () => {
+              removeEventListener('scrollend', rest)
+              clearTimeout(t)
+              const top = line.getBoundingClientRect().top
+              if (asking && top < 83) scrollBy({ top: top - 84, behavior: how })
+            }
+            const t = setTimeout(rest, 1600)
+            addEventListener('scrollend', rest)
+          }
         }
       }
       /* a connection slow enough to keep even the first of it back is a wait too */

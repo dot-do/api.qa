@@ -92,6 +92,10 @@
 .acts .btn {
   white-space: nowrap;
 }
+/* over the field a quiet button is nearly the field's own grey when the light passes behind it, so it keeps a line round it */
+.rh .acts .btn:not(.ink) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 22%, transparent);
+}
 section > .wrap > .acts {
   margin-top: clamp(28px, 2.6vw, 40px);
 }
@@ -2421,4 +2425,19 @@ html.landed #wait .gcard {
 }
 #md p {
   text-wrap: pretty;
+}
+
+/* ---------- the bar out of the way: a check shown on a screen too narrow for the bar and the check both (qa.js, `tuck`) ---------- */
+@media (min-width: 601px) {
+  #nav {
+    transition: transform 0.32s var(--e);
+  }
+  html.tuck #nav {
+    transform: translateY(-88px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #nav {
+    transition: none;
+  }
 }

@@ -105,6 +105,14 @@ such as A-.
   a crawler, the JSON and the markdown wait for a new check as before. A browser
   with scripts off sees the kept report and its date, and no new check is made
   for it.
+- **A check on the home page never leaves the form half under the bar.** Side by
+  side (941px and wider) the page stops scrolling where the line with the form
+  clears the bar, and on a short screen the window's foot runs past the bottom.
+  One above the other with the floating bar (601 to 940px) no position shows the
+  card and the window with that line clear, so the bar slides away while the check
+  runs (`html.tuck`) and is back when the reader scrolls, reaches for it with the
+  keyboard, or comes back to the page. On a phone the bar is the full width and
+  the form sits clear below it (`site/js/qa.js`, `show` and `tuck`).
 - **When nothing answers, people get a page that says so,** because it's usually a
   typo. The JSON still has the F.
 - **`Vary: accept`** on every answer. Without it, going back in a browser can show
