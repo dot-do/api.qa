@@ -1,8 +1,7 @@
 /**
  * Copy constants — the verbatim narrative assets of the agent-first
- * StoryBrand arc (bead ax-78n). Centralized so the HTML register (views.ts)
- * and the agent register (self.ts: llms.txt + minimal HTML) render the same
- * ruled formulas and can never drift apart.
+ * StoryBrand arc (bead ax-78n). Centralized so every surface in the
+ * agent register (self.ts) renders the same ruled formulas and none can drift.
  *
  * These strings are RULED VERBATIM — do not paraphrase, soften, or "improve":
  * - TAGLINE: capital X in eXperience, always. Never 'Agent Experience'.

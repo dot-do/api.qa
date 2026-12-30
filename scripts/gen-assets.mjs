@@ -5,7 +5,6 @@
  *   node scripts/gen-assets.mjs
  *
  * Produces `src/assets.ts` containing base64 payloads for:
- *   - og.png                1200x630 social card
  *   - apple-touch-icon.png  180x180
  *   - favicon.ico           32x32 (PNG bytes; browsers accept PNG under .ico)
  *
@@ -13,16 +12,9 @@
  * data. They are committed, so a normal build does NOT run this — rerun it only
  * when the mark, the tokens, or the card copy change.
  *
- * WHY CHROME AND NOT rsvg-convert: the card is set in IBM Plex, which is a
- * webfont. rsvg resolves through fontconfig, so on any machine without Plex
- * installed it silently falls back to Helvetica and the card ships in the wrong
- * typeface — which is exactly what happened before this rewrite. Chrome loads
- * the same Google Fonts stylesheet the site uses, so the card is rendered in the
- * real face, in the real design language, from the real tokens.
- *
- * WHY THE TOKENS ARE PARSED OUT OF views.ts: hand-copied hex values drift the
- * moment a token moves. They already had. The DARK-theme `:root` block is the
- * single source, because the card is the dark UI; this script reads it.
+ * The two colors are read out of src/worker.ts, where the SVG favicon uses them,
+ * so the PNG icons can't end up on a different ground. Share images aren't here:
+ * the Worker draws those from each report (src/site/share.ts).
  *
  * Requires Google Chrome. Set CHROME=/path/to/chrome to override.
  */
@@ -41,27 +33,15 @@ if (!existsSync(CHROME)) {
   process.exit(1)
 }
 
-// --- tokens, read from the stylesheet rather than copied -------------------
+// --- the two colors, read from where the SVG favicon keeps them ------------
 
-const viewsSrc = readFileSync(new URL('../src/views.ts', import.meta.url), 'utf8')
-// The card is the dark-mode UI, so it reads the DARK :root block. Light values
-// would be the wrong palette entirely.
-const darkStart = viewsSrc.indexOf('@media (prefers-color-scheme: dark)')
-const rootBlock = viewsSrc.slice(darkStart, viewsSrc.indexOf('}`', darkStart))
-
-function token(name) {
-  const m = rootBlock.match(new RegExp(`--${name}:\\s*([^;]+);`))
-  if (!m) throw new Error(`token --${name} not found in views.ts :root block`)
-  return m[1].trim()
+const workerSrc = readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8')
+function color(name) {
+  const m = workerSrc.match(new RegExp(`export const ${name} = '([^']+)'`))
+  if (!m) throw new Error(`${name} not found in src/worker.ts`)
+  return m[1]
 }
-
-const T = Object.fromEntries(
-  ['paper', 'ink', 'ink-soft', 'teal'].map(
-    (n) => [n, token(n)],
-  ),
-)
-console.log('tokens read from views.ts:')
-for (const [k, v] of Object.entries(T)) console.log(`  --${k}: ${v}`)
+const T = { paper: color('FAVICON_GROUND'), teal: color('FAVICON_MARK') }
 
 /** Children of the lucide SVG, minus its own opening tag. */
 function inner(svg) {
@@ -72,26 +52,6 @@ const SEAL = inner(ShieldCheck)
 
 function seal(size, color, strokeWidth = 2) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round">${SEAL}</svg>`
-}
-
-const FONTS = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600;700&display=block">`
-
-// --- the 1200x630 social card ---------------------------------------------
-// Logo and tagline on the dark UI. Nothing else: a social card is seen at
-// thumbnail size in a feed, so anything past the mark and one line is noise.
-function ogHtml() {
-  return `<!doctype html><meta charset="utf-8">${FONTS}
-<style>
-  *{box-sizing:border-box;margin:0}
-  body{width:1200px;height:630px;background:${T.paper};color:${T.ink};
-    font-family:'IBM Plex Sans',sans-serif;overflow:hidden;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:38px}
-  .lockup{display:flex;align-items:center;gap:22px;
-    font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:82px;letter-spacing:-.04em}
-  .tagline{font-size:37px;font-weight:400;color:${T['ink-soft']};letter-spacing:-.015em}
-</style>
-<div class="lockup">${seal(74, T.teal, 2.1)} api.qa</div>
-<div class="tagline">The external verifier for agent-first APIs</div>`
 }
 
 /** Square app icon: the mark on the dark UI ground. */
@@ -113,8 +73,6 @@ function shot(html, name, w, h) {
   writeFileSync(htmlPath, html)
   execFileSync(CHROME, [
     '--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars',
-    // budget gives the webfont time to arrive before the frame is captured
-    '--virtual-time-budget=8000',
     `--window-size=${w},${h}`,
     `--screenshot=${pngPath}`,
     `file://${htmlPath}`,
@@ -126,7 +84,6 @@ function shot(html, name, w, h) {
 }
 
 console.log('\nrendering via Chrome:')
-const og = shot(ogHtml(), 'og', 1200, 630)
 const apple = shot(iconHtml(180), 'apple-touch-icon', 180, 180)
 const ico = shot(iconHtml(32), 'favicon', 32, 32)
 
@@ -135,12 +92,9 @@ const out = `/**
  * Regenerate with: node scripts/gen-assets.mjs
  *
  * Base64 raster brand assets, inlined because a Worker has no filesystem.
- * Rendered by Chrome from the same tokens and typefaces the site uses; the seal
+ * Rendered by Chrome in the SVG favicon's two colors; the seal
  * glyph originates from \`lucide-static\`, the same source \`src/icons.ts\` uses.
  */
-
-/** 1200x630 social card, referenced by og:image / twitter:image. */
-export const OG_PNG_BASE64 = '${og}'
 
 /** 180x180 iOS home-screen icon. */
 export const APPLE_TOUCH_ICON_PNG_BASE64 = '${apple}'

@@ -12,7 +12,26 @@
  * lives here, one file ABOVE the module every test resolves, and the test
  * graph never sees it (the same entry-only import trick the apis-vin worker
  * uses). test/suite-loader-enrollment.test.ts pins this split.
+ *
+ * The share images come in here for the same reason: src/site/png.ts imports a
+ * .wasm and three fonts. They're also kept in the edge cache here, because
+ * drawing one takes about a tenth of a second.
  */
-export { default } from './worker.js'
+import worker, { createApp, type Env, type ExecutionContextLike } from './worker.js'
+import { png } from './site/png.js'
+
+export default {
+  ...worker,
+  async fetch(request: Request, env: Env, ctx: ExecutionContextLike): Promise<Response> {
+    const app = createApp(env, { png })
+    if (request.method !== 'GET' || !/^\/og(\/.+)?\.png$/.test(new URL(request.url).pathname)) return app.fetch(request)
+    const edge = (caches as unknown as { default: Cache }).default
+    const kept = await edge.match(request)
+    if (kept) return kept
+    const drawn = await app.fetch(request)
+    if (drawn.ok) ctx.waitUntil(edge.put(request, drawn.clone()))
+    return drawn
+  },
+}
 export { DomainCooldown, MonitorSchedulerDO } from './worker.js'
 export { SuiteGateway } from './exec/gateway.js'

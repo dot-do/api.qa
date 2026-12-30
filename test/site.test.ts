@@ -1,0 +1,348 @@
+/**
+ * The site: every address answers a person and an agent, a report from a
+ * stranger's API can't break the page, nothing on it promises what the service
+ * doesn't do yet (src/site/launch.ts), and asking for a picture never starts a
+ * check.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { MemoryKV, ReportCache } from '../src/cache.js'
+import { MemoryCooldown } from '../src/cooldown.js'
+import type { Fetcher } from '../src/http.js'
+import { CHECKS } from '../src/site/checks.js'
+import * as site from '../src/site/serve.js'
+import { createApp, type App } from '../src/worker.js'
+import { goodTargetRoutes, makeFetcher } from './helpers.js'
+
+const root = resolve(__dirname, '..')
+const HTML = 'text/html,application/xhtml+xml'
+const PAGES = ['/', '/checks', '/how', '/docs', '/pricing', '/legal']
+const good = makeFetcher(goodTargetRoutes())
+const app = (opts: Parameters<typeof createApp>[1] = {}): App =>
+  createApp({}, { externalFetcher: good, externalDelayMs: 0, ...opts })
+const get = (a: App, path: string, headers: Record<string, string> = { accept: HTML }): Promise<Response> =>
+  a.fetch(new Request(`https://api.qa${path}`, { headers }))
+const text = async (a: App, path: string, accept = HTML): Promise<string> => (await get(a, path, { accept })).text()
+/** What a person can read: no scripts, styles or tags. */
+const words = (html: string): string =>
+  html
+    .replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+
+describe('the pages', () => {
+  it('each has one heading, a title of its own, a share image and its real address', async () => {
+    const a = app()
+    const all = [...PAGES, ...[...site.sitemap().matchAll(/<loc>https:\/\/api\.qa(\/[^<]*)</g)].map((m) => m[1]!)]
+    const titles = new Map<string, string>()
+    for (const path of new Set(all)) {
+      const res = await get(a, path)
+      const html = await res.text()
+      expect(res.status, path).toBe(200)
+      expect(html.match(/<h1/g), path).toHaveLength(1)
+      expect(html, path).toContain(`<link rel="canonical" href="https://api.qa${path}">`)
+      expect(html, path).toContain('<meta property="og:image" content="https://api.qa/og/home.png">')
+      expect(html, path).not.toMatch(/undefined|\[object |\$\{(?!\{)|NaN/)
+      titles.set(/<title>([^<]+)/.exec(html)![1]!, path)
+    }
+    expect(titles.size).toBe(new Set(all).size)
+  })
+
+  it('an agent gets the same address as markdown', async () => {
+    const a = app()
+    for (const path of ['/checks', '/checks/llms-txt', '/how', '/docs', '/pricing', '/legal']) {
+      const res = await get(a, path, { accept: '*/*' })
+      expect(res.headers.get('content-type')).toContain('text/markdown')
+      expect(await res.text(), path).toMatch(/^# \S/)
+    }
+    expect((await get(a, '/docs')).headers.get('vary')).toBe('accept')
+  })
+
+  it('every link inside the site goes somewhere, and so does every part of a page it points to', async () => {
+    const a = app()
+    const links = new Set<string>()
+    for (const path of [...PAGES, '/checks/llms-txt', '/checks/claims', '/good.example', '/nope'])
+      for (const m of (await text(a, path)).matchAll(/href="(\/[^"]*)"/g)) links.add(m[1]!.replace(/&amp;/g, '&'))
+    for (const link of links) {
+      if (link.startsWith('/_site/')) continue
+      const [path, part] = link.split('#')
+      // A report on another API is a check, not a page of ours.
+      if (/^\/[^/]+\.(ax|com)$/.test(path!)) continue
+      const res = await get(a, path || '/')
+      expect(res.status, link).toBe(200)
+      if (part) expect(await res.text(), link).toContain(`id="${part}"`)
+    }
+  })
+
+  it('an address that is not there is a 404 in the reader’s own format', async () => {
+    const a = app()
+    const page = await get(a, '/no-such-page')
+    expect(page.status).toBe(404)
+    expect(await page.text()).toContain('<meta name="robots" content="noindex">')
+    expect((await get(a, '/no-such-page', { accept: 'text/markdown' })).headers.get('content-type')).toContain(
+      'text/markdown',
+    )
+    expect((await get(a, '/no-such-page', { accept: '*/*' })).headers.get('content-type')).toContain('application/json')
+  })
+
+  it('a slash at the end and the old legal addresses are sent on', async () => {
+    const a = app()
+    expect((await get(a, '/docs/')).headers.get('location')).toBe('https://api.qa/docs')
+    expect((await get(a, '/privacy')).headers.get('location')).toBe('https://api.qa/legal#privacy')
+  })
+
+  it('robots.txt and sitemap.xml are files, not domains to check', async () => {
+    const asked: string[] = []
+    const a = app({ externalFetcher: (url, init) => (asked.push(url), good(url, init)) })
+    expect(await text(a, '/robots.txt')).toContain('Sitemap: https://api.qa/sitemap.xml')
+    expect(await text(a, '/sitemap.xml')).toContain('<loc>https://api.qa/checks/llms-txt</loc>')
+    expect(asked).toEqual([])
+  })
+
+  it('the example of our own llms.txt is what we really answer', async () => {
+    const real = (await text(app(), '/llms.txt', '*/*')).replace(/\s*\n> */g, ' ').replace(/\s+/g, ' ')
+    const shown = CHECKS.find((c) => c.id === 'llms-txt')!
+      .ex.filter((l) => l.startsWith('>'))
+      .map((l) => l.slice(2))
+      .join(' ')
+    expect(shown.length).toBeGreaterThan(20)
+    expect(real).toContain(shown)
+  })
+})
+
+describe('the files the pages ask for', () => {
+  it('are all built', () => {
+    const out = mkdtempSync(join(tmpdir(), 'site-'))
+    try {
+      execFileSync('node', [join(root, 'scripts/build-site.mjs'), out], { stdio: 'pipe' })
+      const asked = new Set([...site.homePage('v1').matchAll(/(?:href|src)="\/_site\/([^"?]+)/g)].map((m) => m[1]!))
+      expect([...asked].sort()).toEqual(['geist-mono.woff2', 'geist.woff2', 'site.css', 'site.js'])
+      for (const file of asked) expect(existsSync(join(out, file)), file).toBe(true)
+      const css = readFileSync(join(out, 'site.css'), 'utf8')
+      for (const m of css.matchAll(/url\(\.?\/?([^)"']+\.woff2)\)/g))
+        expect(existsSync(join(out, m[1]!)), m[1]).toBe(true)
+      // The docs, the pricing table and three.js aren't in the script every page loads.
+      const js = readFileSync(join(out, 'site.js'), 'utf8')
+      expect(js).not.toContain('These terms are between you')
+      expect(js).not.toContain('WebGLRenderer')
+      // Nothing is fetched from anyone else.
+      expect(site.homePage('v1')).not.toMatch(/<(?:script|link)[^>]+(?:src|href)="https?:\/\/(?!api\.qa)/)
+    } finally {
+      rmSync(out, { recursive: true, force: true })
+    }
+  }, 60_000)
+})
+
+describe('a report', () => {
+  it('has the grade in its title, its picture and its data', async () => {
+    const html = await text(app(), '/good.example')
+    expect(html).toContain('<title>good.example gets an A+ from api.qa</title>')
+    expect(html).toMatch(/og:image" content="https:\/\/api\.qa\/og\/good\.example\.png\?v=[0-9a-f]{12}"/)
+    const data = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)![1]!) as {
+      reviewRating: { alternateName: string }
+    }
+    expect(data.reviewRating.alternateName).toBe('A+')
+  })
+
+  it('shows what an API answered without running it', async () => {
+    const evil =
+      '# hi </script><script>alert(1)</script><img src=x onerror=alert(2)> "\' & more words so that it is long enough to count as a real description of an API.'
+    const routes = goodTargetRoutes()
+    routes['GET /llms.txt'] = () => ({ status: 200, contentType: 'text/markdown', body: evil })
+    const html = await text(app({ externalFetcher: makeFetcher(routes) }), '/good.example')
+    expect(html).toContain('alert(1)')
+    expect(html).not.toContain('<script>alert')
+    expect(html).not.toContain('<img src=x')
+    expect(
+      JSON.parse(/<script type="application\/json" id="rp-data">([\s\S]*?)<\/script>/.exec(html)![1]!),
+    ).toMatchObject({ target: 'https://good.example' })
+  })
+
+  it('still stands when the checker leaves fields out or adds a check we have no words for', () => {
+    const { gradeNotes: _n, seed: _s, attestation: _a, ...bare } = structuredClone(site.SAMPLES[2]!)
+    const r = {
+      ...bare,
+      checks: undefined,
+      evidence: undefined,
+      axScore: {
+        items: [
+          ...bare.axScore.items.slice(1),
+          { item: 11, id: 'brand-new', title: 'Does it do the new thing?', verdict: 'fail' },
+        ],
+      },
+    }
+    const html = site.reportPage(r as unknown as site.Report, 'v1')
+    expect(html).toContain('Does it do the new thing?')
+    expect(html).not.toMatch(/undefined|NaN/)
+  })
+
+  it('is a page that says so when nothing answered, not an F', async () => {
+    const down: Fetcher = () => Promise.reject(new Error('connection refused'))
+    const html = await text(app({ externalFetcher: down }), '/down.example')
+    expect(html).toContain('<title>Nothing answered at down.example</title>')
+    expect(html).not.toContain('gets an F')
+    expect(await text(app({ externalFetcher: down }), '/down.example', '*/*')).toContain(
+      'Nothing answered at down.example',
+    )
+  })
+
+  it('says to wait, as a page, while a domain is cooling down', async () => {
+    const cooldown = new MemoryCooldown(60_000)
+    await cooldown.reserve('good.example')
+    const res = await get(app({ cooldown }), '/good.example')
+    expect(res.status).toBe(429)
+    expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0)
+    expect(await res.text()).toMatch(/Try again in \d+ seconds/)
+  })
+
+  it('refuses a private address as a page too', async () => {
+    const res = await get(app(), '/localhost.local')
+    expect(res.status).toBe(400)
+    expect(await res.text()).toContain('Only an address on the public internet can be checked.')
+  })
+})
+
+describe('a check that takes a while', () => {
+  const slow =
+    (fail = false): Fetcher =>
+    async (url, init) => {
+      await new Promise((r) => setTimeout(r, 120))
+      if (fail) throw new Error('gone')
+      return good(url, init)
+    }
+  const browser = { accept: HTML, 'sec-fetch-mode': 'navigate' }
+
+  it('shows a browser the top of the page first and the report on the same page', async () => {
+    const res = await get(app({ externalFetcher: slow() }), '/good.example', browser)
+    const reader = res.body!.getReader()
+    const first = new TextDecoder().decode((await reader.read()).value)
+    expect(first).toContain('id="wait"')
+    expect(first).not.toContain('id="report"')
+    let rest = ''
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      rest += new TextDecoder().decode(value)
+    }
+    expect(rest).toContain('#wait{display:none}')
+    expect(rest).toContain('id="report"')
+    expect(rest).toContain('ClaimReview')
+    expect(rest.trimEnd()).toMatch(/<\/html>$/)
+  }, 20_000)
+
+  it('gives a link preview the whole page at once, because it only reads the title', async () => {
+    const html = await text(app({ externalFetcher: slow() }), '/good.example')
+    expect(html).toContain('<title>good.example gets an A+ from api.qa</title>')
+    expect(html).not.toContain('id="wait"')
+  }, 20_000)
+})
+
+describe('share images', () => {
+  const drawn = (cache = new ReportCache(new MemoryKV(), 300)) => {
+    const svgs: string[] = [],
+      asked: string[] = []
+    const a = app({
+      cache,
+      externalFetcher: (url, init) => (asked.push(url), good(url, init)),
+      png: async (svg) => (svgs.push(svg), new Uint8Array([1])),
+    })
+    return { a, svgs, asked }
+  }
+
+  it('show the saved report, and never change once they have its fingerprint', async () => {
+    const { a, svgs } = drawn()
+    const src = /og:image" content="https:\/\/api\.qa([^"]+)"/.exec(await text(a, '/good.example'))![1]!
+    const res = await get(a, src)
+    expect(res.headers.get('content-type')).toBe('image/png')
+    expect(res.headers.get('cache-control')).toContain('immutable')
+    expect(svgs[0]).toContain('good.example')
+    expect(svgs[0]).toContain('10 of 10')
+  })
+
+  it('never start a check', async () => {
+    const { a, svgs, asked } = drawn()
+    const res = await get(a, '/og/never-asked.example.png?v=abc')
+    expect(res.status).toBe(200)
+    expect(res.headers.get('cache-control')).not.toContain('immutable')
+    expect(svgs[0]).not.toContain('never-asked')
+    expect(asked).toEqual([])
+  })
+
+  it('can’t be made to say something else', async () => {
+    const { a, svgs } = drawn()
+    await get(a, '/og/api.qa.png?grade=F&title=nonsense')
+    expect(svgs[0]).not.toMatch(/nonsense|grade=F/)
+  })
+})
+
+describe('the home page’s reports', () => {
+  it('are the newest ones it has seen, and never one where nothing answered', async () => {
+    const cache = new ReportCache(new MemoryKV(), 300)
+    let up = true
+    const day = Date.parse('2030-01-01T00:00:00Z')
+    const a = app({
+      cache,
+      now: () => day,
+      externalFetcher: (url, init) =>
+        up
+          ? makeFetcher(goodTargetRoutes('https://example.com'), 'https://example.com')(url, init)
+          : Promise.reject(new Error('down')),
+    })
+    expect(await text(a, '/')).toContain('data-d="example.com" data-g="F"')
+    await text(a, '/example.com')
+    const kept = await cache.getSample('example.com')
+    expect(kept?.grade).toBe('A+')
+    // The recorded report is from 29 December 2026, and this one is stamped with today's date.
+    await cache.putSample('example.com', { ...kept!, verifiedAt: '2030-01-01T00:00:00.000Z' })
+    expect(await text(a, '/')).toContain('data-d="example.com" data-g="A+"')
+    up = false
+    await text(
+      app({ cache: new ReportCache(new MemoryKV(), 300), externalFetcher: () => Promise.reject(new Error('down')) }),
+      '/example.com',
+    )
+    expect((await cache.getSample('example.com'))?.grade).toBe('A+')
+  })
+
+  it('open with a fix from the first report that needs one, even when the others are perfect', () => {
+    const [ax, qa, ex] = site.SAMPLES as [site.Report, site.Report, site.Report]
+    const perfect = { ...qa, target: ax.target }
+    expect(words(site.homePage('v1', [perfect, qa, ex]))).toContain('one that example.com still has')
+    expect(site.homePage('v1', [perfect, qa])).not.toContain('Every no comes with')
+  })
+})
+
+describe('what the pages promise', () => {
+  afterEach(() => {
+    vi.doUnmock('../src/site/launch.js')
+    vi.resetModules()
+  })
+  /** Every page and a report, as people and agents read them, with the switches set. */
+  const read = async (on: boolean): Promise<string> => {
+    vi.resetModules()
+    vi.doMock('../src/site/launch.js', () => ({
+      LAUNCH: { checkout: on, monitors: on, rejudge: on, publishedKey: on },
+    }))
+    const s = await import('../src/site/serve.js')
+    const pages = ['checks', 'how', 'docs', 'pricing', 'legal'].map((p) => s.sitePage(p, 'v1')!)
+    return [s.homePage('v1'), s.reportPage(s.SAMPLES[0]!, 'v1'), ...pages.map((p) => p.html + p.md)].join('\n')
+  }
+
+  it('while a part isn’t ready, no page sends anyone to it', async () => {
+    const all = await read(false)
+    expect(all).not.toContain('api.qa/monitors')
+    expect(all).not.toContain('autonomous-qa rejudge')
+    expect(all).not.toContain('the signature breaks')
+    expect(all).toContain('mailto:team@do.industries')
+  })
+
+  it('and once it is, they do', async () => {
+    const all = await read(true)
+    expect(all).toContain('api.qa/monitors')
+    expect(all).toContain('autonomous-qa rejudge')
+    expect(all).toContain('the signature breaks')
+    expect(all).toContain('Set up monitoring')
+  })
+})
