@@ -111,7 +111,9 @@ such as A-.
   One above the other with the floating bar (601 to 940px) no position shows the
   card and the window with that line clear, so the bar slides away while the check
   runs (`html.tuck`) and is back when the reader scrolls, reaches for it with the
-  keyboard, or comes back to the page. On a phone the bar is the full width and
+  keyboard, or comes back to the page. The page's own scroll to the check never
+  counts as the reader's: it is over when the page is where it was sent or the
+  browser reports `scrollend`, not after a length of time. On a phone the bar is the full width and
   the form sits clear below it (`site/js/qa.js`, `show` and `tuck`).
 - **When nothing answers, people get a page that says so,** because it's usually a
   typo. The JSON still has the F.

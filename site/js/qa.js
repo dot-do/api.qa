@@ -46,16 +46,39 @@
   const untuck = () => {
     mark(false)
     if (!tucked) return
-    removeEventListener('scroll', tucked)
+    tucked()
     tucked = null
     root.classList.remove('tuck')
   }
-  const tuck = () => {
+  /* `to` is where the page is about to send itself. That move isn't the reader scrolling, however long a slow machine
+     takes over it: it's over when the page is there, or when the browser says the scroll has ended, and not after some
+     length of time. From then on a reader who moves the page is asking for the bar */
+  const tuck = (to) => {
     untuck()
-    const from = performance.now()
-    /* the page's own move to the check doesn't count as the reader scrolling */
-    tucked = () => performance.now() - from > 1200 && untuck()
-    addEventListener('scroll', tucked, { passive: true })
+    let rest = null
+    const land = () => {
+      if (rest === null) rest = scrollY
+    }
+    const seen = () => {
+      if (rest === null) {
+        if (Math.abs(scrollY - to) <= 2) land()
+      } else if (Math.abs(scrollY - rest) > 8) untuck()
+    }
+    /* a browser that doesn't say when a scroll ends, and a move the reader broke into, still come to rest */
+    const late = setTimeout(land, 5000)
+    addEventListener('scroll', seen, { passive: true })
+    addEventListener('scrollend', land)
+    /* a wheel or a finger is the reader, whenever it comes: there's no waiting for the page's own move to finish */
+    addEventListener('wheel', untuck, { passive: true })
+    addEventListener('touchmove', untuck, { passive: true })
+    tucked = () => {
+      clearTimeout(late)
+      removeEventListener('scroll', seen)
+      removeEventListener('scrollend', land)
+      removeEventListener('wheel', untuck)
+      removeEventListener('touchmove', untuck)
+    }
+    seen()
     root.classList.add('tuck')
     /* the page remembers it, for a reader who comes back to it from the report */
     mark(true)
@@ -588,8 +611,9 @@
           how = reduced ? 'auto' : 'smooth'
         if (small()) to(slab)
         else if (innerWidth <= 940 || !line) {
-          tuck()
-          scrollBy({ top: at.top - 16, behavior: how })
+          const y = clamp(scrollY + at.top - 16, 0, root.scrollHeight - innerHeight)
+          tuck(y)
+          scrollTo({ top: y, behavior: how })
         } else {
           const clear = line.getBoundingClientRect().top - 84,
             foot = at.bottom - innerHeight + 16,
