@@ -3,4 +3,6 @@ import './setup.js'
 import './cells.js'
 import './kit.js'
 import './field.js'
+import { asks } from './asks.js'
+window.AX.asks = asks
 import './qa.js'

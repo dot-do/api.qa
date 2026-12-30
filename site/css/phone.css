@@ -315,10 +315,6 @@
     border-radius: 9px;
     background: color-mix(in srgb, var(--dk-panel) 72%, transparent);
   }
-  .stabs .mine {
-    order: -1;
-    flex-basis: 100%;
-  }
   #slab-c {
     margin-bottom: 8px;
   }
@@ -1010,6 +1006,16 @@
   .rtop .own {
     order: 3;
     margin-top: 12px;
+  }
+  .rtop .asks {
+    order: 2;
+    height: auto;
+    max-width: none;
+    margin-top: 8px;
+  }
+  .asks pre {
+    min-height: 0;
+    height: 172px;
   }
   .strip button {
     padding: 14px 16px 16px;

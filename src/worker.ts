@@ -105,6 +105,8 @@ export interface Env {
   /** base64 pkcs8 Ed25519 key — the held-out attestation key (Worker secret). */
   SIGNING_KEY?: string
   ALLOW_PRIVATE_TARGETS?: string
+  /** Local preview only: every request of a check that a browser is waiting on takes this much longer, so the waiting page can be watched. */
+  SLOW_CHECK_MS?: string
   /** KV report cache (per-target cooldown + replay store). */
   REPORTS?: KVLike
   /** Per-domain politeness Durable Object namespace (class DomainCooldown). */
@@ -754,6 +756,9 @@ export function createApp(
 
         if (request.method === 'GET' || request.method === 'HEAD') {
           if (path === '/') {
+            // The home page's form without its script, and an old "run it" link: both mean that domain's report.
+            const typed = page ? site.typed(url.searchParams.get('domain') ?? url.searchParams.get('run') ?? '') : ''
+            if (typed) return new Response(null, { status: 303, headers: { location: `/${typed}` } })
             return page ? html(site.homePage(version, await samples())) : text(selfLlmsTxt())
           }
           if (path === '/llms.txt') return text(selfLlmsTxt())
@@ -836,10 +841,17 @@ export function createApp(
             }
 
             // 3. Probe fresh, judge, attest, and cache.
+            // A browser that opened the address is shown each request as it goes out. Nothing about the check changes: it's told through the fetcher it was always given.
+            // The home page's own script asks the same way (x-watch), to show the same thing in its own window.
+            const waits =
+              page &&
+              !accept.includes('application/json') &&
+              (request.headers.get('sec-fetch-mode') === 'navigate' || request.headers.get('x-watch') === '1')
+            const asked = waits ? listen(routed, `https://${domain}`, Number(env.SLOW_CHECK_MS) || 0) : undefined
             const run = async (): Promise<VerificationReport> => {
               const report = await verifyTarget(`https://${domain}`, {
                 mode: 'remote',
-                fetcher: routed,
+                fetcher: asked?.fetcher ?? routed,
                 delayMs: isSelf ? 0 : externalDelayMs,
                 signingKeys: await keys(),
                 allowPrivateTargets: env.ALLOW_PRIVATE_TARGETS === 'true',
@@ -852,7 +864,7 @@ export function createApp(
             const meta: CacheMeta = { cache: bypass ? undefined : 'MISS' }
             if (!page || accept.includes('application/json')) return respondReport(await run(), accept, version, meta)
             // Awaited, so a check that breaks is answered by the `catch` below like everything else here.
-            return await respondWhenDone(run(), domain, request.headers.get('sec-fetch-mode') === 'navigate', version, meta)
+            return await respondWhenDone(run(), domain, waits, version, meta, asked, /^(::1|127\.0\.0\.1)$/.test(request.headers.get('cf-connecting-ip') ?? ''))
           }
         }
 
@@ -1418,6 +1430,41 @@ function respondReport(
   return text(markdown(report), 200, headers)
 }
 
+/** What a check has asked for, in order, for a page that's waiting on it. */
+interface Listener {
+  fetcher: Fetcher
+  said: site.Asked[]
+  tell: ((a: site.Asked) => void) | null
+}
+/** Wraps the fetcher a check is given, so each request can be shown as it goes out and again when it's answered. It changes nothing the check sees. */
+function listen(fetcher: Fetcher, origin: string, slowMs = 0): Listener {
+  let n = 0
+  const l: Listener = {
+    said: [],
+    tell: null,
+    fetcher: async (u, init) => {
+      const k = n++
+      const say = (a: site.Asked): void => {
+        if (l.said.length >= 400) return
+        l.said.push(a)
+        l.tell?.(a)
+      }
+      const accept = new Headers(init?.headers).get('accept') ?? ''
+      say({ n: k, method: init?.method ?? 'GET', path: u.startsWith(`${origin}/`) ? u.slice(origin.length) : u, accept })
+      try {
+        if (slowMs > 0) await new Promise((r) => setTimeout(r, slowMs))
+        const res = await fetcher(u, init)
+        say({ n: k, status: res.status })
+        return res
+      } catch (err) {
+        say({ n: k, status: null })
+        throw err
+      }
+    },
+  }
+  return l
+}
+
 /** How long a browser looks at a blank tab before it gets the top of the page. */
 const SHOW_AFTER_MS = 350
 
@@ -1428,7 +1475,7 @@ const SHOW_AFTER_MS = 350
  * Anything else (a crawler, a link preview) waits for the whole page, because
  * it only reads the start of it.
  */
-async function respondWhenDone(job: Promise<VerificationReport>, domain: string, browser: boolean, version: string, meta: CacheMeta): Promise<Response> {
+async function respondWhenDone(job: Promise<VerificationReport>, domain: string, browser: boolean, version: string, meta: CacheMeta, asked?: Listener, local = false): Promise<Response> {
   const done = job.then(
     (report) => ({ report }),
     (error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }),
@@ -1444,7 +1491,13 @@ async function respondWhenDone(job: Promise<VerificationReport>, domain: string,
   void (async () => {
     try {
       await put(site.reportStart(domain, version))
+      // What it has asked so far, then each request as it happens. The page prints them; without a script they're nothing.
+      if (asked) {
+        for (const a of asked.said) await put(site.reportAsked(a))
+        asked.tell = (a) => void put(site.reportAsked(a)).catch(() => {})
+      }
       const end = await done
+      if (asked) asked.tell = null
       await put('report' in end ? site.reportRest(end.report) : site.failedRest(domain))
       if ('error' in end) console.error(`report page for ${domain}: ${end.error}`)
       await out.close()
@@ -1452,7 +1505,10 @@ async function respondWhenDone(job: Promise<VerificationReport>, domain: string,
       // The reader left before the check was done.
     }
   })()
-  return html(readable, 200, cacheHeaders(meta))
+  // Each line is worth something only when it arrives as it happens, and a compressor holds them back to pack them
+  // together. `no-transform` is how Cloudflare is told to leave a response as it is. The local server (wrangler dev)
+  // doesn't read that and has to be told the encoding outright, which is only said there (`local`: the caller is this machine).
+  return html(readable, 200, { ...cacheHeaders(meta), 'cache-control': 'no-store, no-transform', ...(local ? { 'content-encoding': 'identity' } : {}) })
 }
 
 function respondPinned(report: PinnedReport, accept: string, meta?: CacheMeta): Response {

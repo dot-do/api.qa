@@ -28,6 +28,17 @@ import {
 
 export { host, silent, type Report }
 
+/** What someone typed into the form, as the domain it means. Empty when it isn't one. The same rule the page's script uses. */
+export const typed = (v: string): string => {
+  const d = v
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/^www\./, '')
+    .split(/[/:?#\s]/)[0]!
+  return d.length < 254 && /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*$/.test(d) ? d : ''
+}
+
 const ORIGIN = 'https://api.qa'
 /** Our own domains, so a report on one of them says so. */
 const OURS: Record<string, string> = {
@@ -40,6 +51,12 @@ export const SAMPLES = samples as unknown as Report[]
 /** Runs before anything is drawn, so the page never flashes the wrong way round. */
 const THEME = `{const r=document.documentElement;let t='';try{t=localStorage.getItem('theme')||''}catch{}r.dataset.theme=t||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');r.classList.add('js')}`
 
+/** Lets a browser move from one of our pages into this one instead of cutting to it. The page it leaves has to say the same (site/js/qa.js, `visit`), so only our own form does it. */
+const MOVES = '@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}'
+/** That is for arriving. Leaving this page for one that doesn't take part (Back to the home page, say) would start a move
+ *  the next page then gives up, as an error nobody can catch. So it never starts one. */
+const QUIET = "addEventListener('pageswap',e=>{const t=e.viewTransition;if(t){t.ready.catch(()=>{});t.finished.catch(()=>{});t.skipTransition()}})"
+
 interface Doc {
   title: string
   description: string
@@ -49,6 +66,10 @@ interface Doc {
   alt: string
   /** Changes with every deploy, so a browser never mixes an old script with a new page. */
   version: string
+  /** A check is still running: the page gets the script that shows it, which starts before the rest of the page is here. */
+  wait?: boolean
+  /** A report's page, with or without a report: a browser that came from our own form moves into it instead of cutting to it. */
+  moves?: boolean
   data?: object
 }
 
@@ -92,7 +113,7 @@ ${
 <link rel="preload" href="/_site/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/_site/site.css?v=${v}">
 <script type="module" src="/_site/site.js?v=${v}"></script>
-<link rel="icon" href="/favicon.svg?v=${v}" type="image/svg+xml">
+${d.wait ? `<script type="module" async src="/_site/wait.js?v=${v}"></script>\n` : ''}${d.moves ? `<style>${MOVES}</style><script>${QUIET}</script>\n` : ''}<link rel="icon" href="/favicon.svg?v=${v}" type="image/svg+xml">
 <link rel="alternate icon" href="/favicon.ico?v=${v}" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=${v}">
 <meta property="og:site_name" content="api.qa">
@@ -191,7 +212,7 @@ const reportBody = (r: Report): string => report(r, { same: OURS[host(r)] }) + e
 export function reportPage(r: Report, version: string): string {
   const h = host(r)
   if (silent(r))
-    return open({ title: `Nothing answered at ${h}`, description: sentence(r), ...CARD, version }) + nobody(r) + close()
+    return open({ title: `Nothing answered at ${h}`, description: sentence(r), ...CARD, version, moves: true }) + nobody(r) + close()
   return (
     open({
       title: `${h} gets ${an(r.grade)} ${r.grade} from api.qa`,
@@ -199,6 +220,7 @@ export function reportPage(r: Report, version: string): string {
       path: `/${h}`,
       ...gradeCard(r),
       version,
+      moves: true,
       data: review(r),
     }) +
     reportBody(r) +
@@ -218,8 +240,27 @@ export const reportStart = (domain: string, version: string): string =>
     image: `/og/${domain}.png`,
     alt: `The grade for ${domain}`,
     version,
-  }) + waiting(domain)
-const DONE = '<style>#wait{display:none}</style>'
+    wait: true,
+    moves: true,
+  }) +
+  waiting(domain) +
+  WAITS
+/** Keeps what the check has asked until wait.js is there to print it. */
+const WAITS = `<script>{const q=[],w=self.AXW=e=>{q.push(e);w.to&&w.to(e)};w.q=q;self.AXgo&&AXgo()}</script>\n`
+/** One request of a running check: asked (a method and a path) or answered (a status, or null when nothing came back). */
+export interface Asked {
+  n: number
+  method?: string
+  path?: string
+  /** What it said it would accept, because the same address is asked more than once: as a browser, as an agent, as a script. */
+  accept?: string
+  status?: number | null
+}
+/** Told to the waiting page as it happens. site/js/wait.js prints it. */
+export const reportAsked = (a: Asked): string =>
+  `<script>self.AXW&&AXW(${inline('status' in a ? [a.n, a.status ?? 0] : [a.n, String(a.method).slice(0, 8), String(a.path).slice(0, 160), String(a.accept ?? '').split(',')[0]!.slice(0, 40)])})</script>\n`
+/** The report is next. A page that's showing the wait says goodbye to it itself (html.live); any other drops it at once. */
+const DONE = '<script>self.AXW&&AXW(0)</script><style>html:not(.live) #wait{display:none}</style>'
 export const reportRest = (r: Report): string =>
   silent(r)
     ? DONE + nobody(r) + close()
@@ -237,7 +278,7 @@ export const failedRest = (domain: string): string =>
 export function busyPage(domain: string, retryAfterMs: number, version: string): string {
   const s = Math.max(1, Math.ceil(retryAfterMs / 1000))
   return (
-    open({ title: `${domain} is being checked`, description: 'Try again in a moment.', ...CARD, version }) +
+    open({ title: `${domain} is being checked`, description: 'Try again in a moment.', ...CARD, version, moves: true }) +
     unanswered(
       domain,
       'Give it a moment',
@@ -248,7 +289,7 @@ export function busyPage(domain: string, retryAfterMs: number, version: string):
 }
 /** A domain the checker won't or can't ask, such as a private address. */
 export const refusedPage = (domain: string, version: string): string =>
-  open({ title: `${domain} can’t be checked`, description: 'Only a public API can be checked.', ...CARD, version }) +
+  open({ title: `${domain} can’t be checked`, description: 'Only a public API can be checked.', ...CARD, version, moves: true }) +
   unanswered(domain, 'We can’t check that one', 'Only an address on the public internet can be checked.', false) +
   close()
 

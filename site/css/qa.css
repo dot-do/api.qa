@@ -2272,6 +2272,85 @@ details[open] > summary .pm .v {
     min-height: 529px;
   }
 }
+/* a check that's running: under the words, the home page's window. It shows each request as the check makes it (wait.js).
+   Without a script nothing would ever print in it, so it isn't there */
+.asks {
+  width: 100%;
+  max-width: 620px;
+  min-height: 0;
+  height: 270px;
+  margin-top: 30px;
+  border-radius: 14px;
+}
+html:not(.js) .asks {
+  display: none;
+}
+.asks .l em {
+  color: var(--fg);
+}
+.asks .l i {
+  font-style: normal;
+  color: var(--mut);
+}
+.asks .l em.n {
+  color: var(--fail);
+}
+.asks .gbar span + span {
+  color: var(--sec);
+}
+/* the report has come. The wait lies over it until qa.js has shown it out, and goes by itself if that never happens */
+html.landed #wait {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  animation: gone 0s 8s forwards;
+}
+@keyframes gone {
+  to {
+    visibility: hidden;
+  }
+}
+html.handing #wait .rh {
+  background: none;
+}
+html.handing #wait .glow {
+  display: none;
+}
+html.handing main:not(#wait) .rh > .wrap {
+  visibility: hidden;
+}
+/* the name and the card stay where they are: the report has the same ones in the same place. What was said about the wait goes,
+   and what the report says comes in where it was */
+#wait.out :is(.sn, .asks) {
+  opacity: 0;
+  transition: opacity 0.22s;
+}
+.rep.in .rcopy > :not(.crumb, h1),
+.rep.in .gcard :is(header time, .gft),
+.rep.in .strip {
+  animation: inn 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.rep.in .strip {
+  animation-delay: 0.12s;
+}
+@keyframes inn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+/* moving into a report from our own form: the card and the window travel to where the report's page has them, and the rest fades across */
+#slab-c .gcard,
+.rep .rtop .gcard {
+  view-transition-name: card;
+}
+#sbody,
+.asks {
+  view-transition-name: term;
+}
+html.landed #wait :is(.gcard, .asks) {
+  view-transition-name: none;
+}
 /* a long domain in a sentence breaks where it has to */
 .gsay,
 .sn {

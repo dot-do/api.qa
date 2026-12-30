@@ -66,6 +66,26 @@ such as A-.
 - **A check that's still running shows a page.** A browser gets the top of the
   report page after a third of a second, and the report on the same page when it's
   done. Crawlers and link previews wait for the whole page.
+- **That page shows the check being made.** While the response is open the Worker
+  writes one small `<script>` into it for each request the check makes and one for
+  its answer (`listen` in `src/worker.ts`, `reportAsked` in `src/site/serve.ts`).
+  `site/js/wait.js` prints them in a window under the name: method, address, what
+  was asked for, the status that came back. Nothing is timed or made up, nothing is
+  polled, and there is no new address. The check, the JSON and what a script gets
+  from `/{domain}` are as they were: only a browser that's navigating (or the home
+  page's own script, which sends `x-watch: 1`) is told. That one response is sent
+  with `cache-control: no-store, no-transform` so nobody on the way packs the lines
+  together and delivers them at the end. When the report arrives the wait prints
+  its first lines, lets go, and the answers land on the card (`site/js/qa.js`, "a
+  check that was running"). With reduced motion the report simply takes its place.
+  Without a script the window isn't shown.
+- **Typing a domain goes to that domain's page.** Every form is a real one
+  (`action="/"`, `name="domain"`), so without a script the browser asks for
+  `/?domain=…` and is sent on to `/{domain}`; `/?run=…` is sent on the same way.
+  On the home page the check runs where it was typed (the same window, the same
+  lines), and when the report is ready the page moves into `/{domain}`. Nothing is
+  added to the home page's three reports. The check runs once: the report page
+  that opens is the saved one.
 - **When nothing answers, people get a page that says so,** because it's usually a
   typo. The JSON still has the F.
 - **`Vary: accept`** on every answer. Without it, going back in a browser can show
@@ -86,11 +106,17 @@ such as A-.
 | `src/site/launch.ts` | The switches |
 | `src/site/serve.ts` | The document around a page: titles, share tags, sitemap |
 | `src/site/share.ts`, `png.ts` | Share images. Drawn from the saved report, never from the address, and they never start a check |
-| `site/js`, `site/css`, `site/fonts` | The browser's side |
+| `site/js`, `site/css`, `site/fonts` | The browser's side. `wait.js` is a script of its own, asked for only by the page a check is running on |
 | `scripts/build-site.mjs` | Turns `site/` into `public/_site`. wrangler runs it before `dev` and `deploy` |
 
 `npx wrangler dev` runs all of it locally. To see a real grade there, open
 `/api.qa`: it checks itself, so it needs no network.
+
+A check is over too fast locally to watch. `npx wrangler dev --var
+SLOW_CHECK_MS:450` holds each of its requests that long, only for a browser that's
+waiting on it, so `/api.qa` takes about seven seconds. Leave it unset anywhere
+else. Edits under `site/` and `src/site/` rebuild and reload by themselves; after
+an edit to `src/worker.ts` alone, restart it.
 
 ## Later
 

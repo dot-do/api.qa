@@ -11,6 +11,8 @@
  * site.js   site/js/site.js and what it imports, including the page functions
  *           from src/site that the Worker also uses
  * engine-*  the 3D letter with three.js, fetched only when it's about to show
+ * wait.js   the page shown while a check runs: the field behind it and the
+ *           requests as they're made. Only that page asks for it
  * site.css  site/css, in the order below
  * *.woff2   Geist and Geist Mono (SIL Open Font License), so no page asks
  *           anyone else for a file
@@ -56,6 +58,18 @@ await build({
   chunkNames: '[name]-[hash]',
   legalComments: 'none',
   plugins: [pure],
+  logLevel: 'warning',
+})
+
+/* The page shown while a check runs has a script of its own, because it has to start before the rest of the page arrives. */
+await build({
+  entryPoints: [join(root, 'site/js/wait.js')],
+  outdir: out,
+  bundle: true,
+  minify: true,
+  format: 'esm',
+  target: ['es2022', 'safari16'],
+  legalComments: 'none',
   logLevel: 'warning',
 })
 

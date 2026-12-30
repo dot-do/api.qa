@@ -35,6 +35,13 @@
     navHold(900)
     el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start', ...o })
   }
+  /* to a domain's report. With `move`, and where the browser can, the page moves into it: the card and the window travel across
+     (qa.css, "moving into a report"). The report's page says it takes part; this one says so only now, so no other link does it.
+     Only for a report that's ready: a browser that's told to move keeps the old page up until the new one has all arrived */
+  const visit = (d, move) => {
+    if (move && !reduced && !$('#moves')) document.head.insertAdjacentHTML('beforeend', '<style id="moves">@view-transition{navigation:auto}</style>')
+    location.href = '/' + d
+  }
   document.addEventListener('click', (e) => {
     const c = e.target.closest('[data-copyme]')
     if (c) copy(c, $('pre', c.parentElement).textContent)
@@ -385,13 +392,34 @@
     MK.forEach((m) => m.draw(performance.now()))
     glow && glow.draw()
   }).observe(root, { attributes: true, attributeFilter: ['data-theme'] })
-  /* the color behind it */
-  let glow = null
-  const behind = (m, r) => {
+  /* the color behind it. A page that was waiting on its check already has one (wait.js), and it's kept */
+  const live = AX.live && AX.live.hold ? AX.live : null
+  let glow = (AX.live && AX.live.glow) || null
+  const behind = (m, r, late) => {
     const b = $('.glow', m)
     if (!b) return
     if (!glow) glow = new AX.Glow(P.micro(r))
-    glow.mount(b, r.grade, P.micro(r))
+    glow.mount(b, late ? '' : r.grade, P.micro(r))
+  }
+  /* the answers land on a card: its cells turn over one by one, the count climbs, and each one sends a ring through the field */
+  const land = async (card, ok = () => true) => {
+    const B = $$('.cells button', card),
+      n = $('.gn b', card),
+      end = n.textContent
+    let up = 0
+    card.classList.add('landing')
+    B.forEach((b) => b.classList.add('off'))
+    for (const b of B) {
+      if (!ok()) return false
+      b.classList.remove('off')
+      n.textContent = b.classList.contains('pass') ? ++up : up
+      if (glow) glow.ring(b, !b.classList.contains('pass'))
+      await wait(92)
+    }
+    if (!ok()) return false
+    n.textContent = end
+    card.classList.remove('landing')
+    return true
   }
 
   /* ---------- home ---------- */
@@ -438,14 +466,7 @@
       note.innerHTML = size(r)
       tidy(cbox)
       if (still || reduced) return
-      const B = $$('.cells button', card),
-        n = $('.gn b', card),
-        end = n.textContent
-      card.classList.add('landing')
-      let k = 0,
-        up = 0
       ls.forEach((l) => (l.style.opacity = 0))
-      B.forEach((b) => b.classList.add('off'))
       const print = (async () => {
         for (let i = 0; i < ls.length; i++) {
           if (me !== id) return
@@ -454,17 +475,7 @@
           if (i < 34) await wait(16)
         }
       })()
-      for (const b of B) {
-        if (me !== id) return
-        b.classList.remove('off')
-        if (b.classList.contains('pass')) n.textContent = ++up
-        else n.textContent = up
-        if (glow) glow.ring(b, !b.classList.contains('pass'))
-        await wait(92)
-      }
-      if (me !== id) return
-      n.textContent = end
-      card.classList.remove('landing')
+      if (!(await land(card, () => me === id))) return
       await print
     }
     const open = (d) => {
@@ -490,22 +501,22 @@
     })
     $('#slab-copy').onclick = (e) => copy(e.currentTarget, 'curl https://api.qa/' + dEl.textContent)
     more(pre.parentElement, pre, $('#slab-m'))
-    const asked = domain(new URLSearchParams(location.search).get('run') || ''),
-      first = Object.values(DATA)[0]
+    const first = Object.values(DATA)[0]
     cur = first
     wire($('.gcard', cbox), cur, answers(pre))
     note.innerHTML = size(cur)
     behind($('#home'), cur)
-    if (asked || location.hash.slice(1)) letter($('.gl', cbox))
-    const blank = (d, g, say, none) => {
-      if (innerWidth > 940 && !slab.style.minHeight) slab.style.minHeight = slab.offsetHeight + 'px'
-      cbox.innerHTML = `<article class="gcard pp wait${none ? ' none' : ''}"><header><span class="raw">api.qa/${esc(d)}</span></header><div class="gtop"><div class="gl"><b>${g}</b></div><p class="gn"><b>–</b><span>of 10</span></p></div><div class="cells">${'<i></i>'.repeat(10)}</div><p class="gsay">${say}</p></article>`
-      tidy(cbox)
-    }
+    if (location.hash.slice(1)) letter($('.gl', cbox))
+    else arrive(cur)
+    /* someone typed a domain. Its check runs here: the card empties and the window prints each request as the check makes it
+       (asks.js, the same as on a report's own page). When the report is ready the page moves into it, at that domain's address.
+       Nothing is added here: the three reports above are the home page's own */
     runHome = async (d, btn) => {
       if (busy) return
+      /* our own report is never a saved one, so asking here and then again on its page would be two checks */
+      if (d === 'api.qa') return visit(d)
       busy = true
-      const me = ++id
+      ++id
       btn && btn.setAttribute('aria-busy', 'true')
       pick(d)
       dEl.textContent = d
@@ -514,60 +525,65 @@
         glow.set('', false, cbox)
         glow.scan(true)
       }
-      blank(d, '?', `Asking ${esc(d)}. This takes a few seconds.`)
+      if (innerWidth > 940 && !slab.style.minHeight) slab.style.minHeight = slab.offsetHeight + 'px'
+      cbox.innerHTML = `<article class="gcard pp wait"><header><span class="raw">api.qa/${esc(d)}</span></header><div class="gtop"><div class="gl"><b>?</b></div><p class="gn"><b>–</b><span>of 10</span></p></div><div class="cells">${'<i></i>'.repeat(10)}</div><p class="gsay">Asking ${esc(d)}. This takes a few seconds.</p></article>`
+      tidy(cbox)
       pre.innerHTML = ''
       {
         const y = slab.getBoundingClientRect().top
         if (phone() || y < 60 || y > innerHeight * 0.62) to(slab)
       }
-      let r = null,
-        err = null,
-        saved = 0
-      const job = load(d).then(
-          (x) => {
-            r = x.r
-            saved = x.age
-          },
-          (e) => (err = e),
-        ),
-        ask = ['/', '/llms.txt', '/.well-known/agents.json', '/icp.json', '/openapi.json', 'the calls it lists']
-      for (const p of ask) {
-        if (r || err) break
-        pre.insertAdjacentHTML('beforeend', `<span class="l ln"><b>GET</b> ${esc(p)}</span>`)
-        await wait(260)
+      /* the page a browser would get, read as it arrives: the requests first, the report at the end */
+      const hear = AX.asks(pre, note, { glow: () => glow, from: $('.cells', cbox) })
+      let r = null
+      try {
+        const res = await fetch('/' + d, { headers: { accept: 'text/html', 'x-watch': '1' }, cache: 'no-store' })
+        if (res.ok && res.body) {
+          const from = res.body.getReader(),
+            text = new TextDecoder(),
+            told = /AXW\((\[.*?\])\)<\/script>/g
+          let all = '',
+            at = 0
+          for (;;) {
+            const { done, value } = await from.read()
+            if (done) break
+            all += text.decode(value, { stream: true })
+            told.lastIndex = at
+            for (let m; (m = told.exec(all)); ) {
+              at = told.lastIndex
+              hear(JSON.parse(m[1]))
+            }
+          }
+          const m = /<script type="application\/json" id="rp-data">(.*?)<\/script>/s.exec(all)
+          if (m) r = JSON.parse(m[1])
+        }
+      } catch (e) {
+        r = null
       }
-      await job
-      busy = false
-      if (btn) btn.removeAttribute('aria-busy')
-      if (me !== id) return
-      if (!err && P.silent(r)) err = Object.assign(new Error(`Nothing answered at ${d}. Check the spelling.`), { plain: true })
-      if (err) {
-        note.textContent = 'No report'
-        if (glow) glow.scan(false)
-        blank(d, '?', esc(err.message), true)
-        pre.innerHTML = `<span class="l"><b># No report for ${esc(d)}</b></span><span class="l"> </span><span class="l w">${esc(err.message)}</span>${err.plain ? '' : `<span class="l"> </span><span class="l">You can run it yourself:</span><span class="l"><b>curl https://api.qa/${esc(d)}</b></span>`}`
-        return
+      /* the first lines of the answer, then the page that has all of it */
+      if (r && !P.silent(r)) {
+        const t = document.createElement('div')
+        t.innerHTML = P.answer(r)
+        for (const l of [...t.children].slice(0, 3)) {
+          l.classList.add('ln')
+          pre.append(l)
+          pre.scrollTop = pre.scrollHeight
+          await wait(90)
+        }
+        note.innerHTML = size(r)
+        await wait(560)
       }
-      let t = tabs().find((b) => b.dataset.d === d)
-      if (!t) {
-        const old = $('.mine', T)
-        if (old) old.remove()
-        T.insertAdjacentHTML(
-          'beforeend',
-          `<button type="button" role="tab" class="mine" data-d="${esc(d)}" data-g="${esc(r.grade)}" aria-controls="sbody"><span>${esc(d)}</span><b>${esc(r.grade)}</b></button>`,
-        )
-        t = T.lastElementChild
-        t._r = r
-      }
-      pick(d)
-      arrive(r)
-      if (saved > 20) note.insertAdjacentHTML('beforeend', `<span>Checked ${ago(saved)}</span>`)
+      visit(d, true)
     }
-    if (asked) {
-      history.replaceState(null, '', '/')
-      $('#dom').value = asked
-      runHome(asked, null)
-    } else if (!location.hash.slice(1)) arrive(cur)
+    /* back from that report: a browser can bring this page back as it was left, so it's put back to its own first report */
+    addEventListener('pageshow', (e) => {
+      if (!e.persisted || !busy) return
+      busy = false
+      if (glow) glow.scan(false)
+      slab.style.minHeight = ''
+      pick(host(first))
+      arrive(first, true)
+    })
 
     /* point at a check and the panel beside it shows what a good answer looks like */
     const Q = $$('#qs a'),
@@ -842,7 +858,7 @@
         runHome(d, $('.goo', f))
       } else {
         $('.goo', f).setAttribute('aria-busy', 'true')
-        location.href = '/' + d
+        visit(d)
       }
     })
   }
@@ -986,37 +1002,19 @@
   }
   dress(document)
 
-  /* ---------- where a report comes from ----------
-   The same address anyone can curl. A report stays saved for a few minutes, and `age` says how old this one is, in seconds */
-  const ago = (s) => (s < 90 ? 'a minute ago' : `${Math.round(s / 60)} minutes ago`),
-    SAVED = 300
-  async function load(d) {
-    let res
-    try {
-      res = await fetch('/' + d, { headers: { accept: 'application/json' } })
-    } catch (e) {
-      throw new Error('The check didn’t get through. Try again in a moment.')
-    }
-    const b = await res.json().catch(() => null)
-    if (res.ok && b && b.$type === 'VerificationReport') return { r: b, age: +res.headers.get('age') || 0 }
-    if (res.status === 429 && b)
-      throw Object.assign(
-        new Error(`Someone just graded this one. Try again in ${Math.max(1, Math.ceil((b.retryAfterMs || 1000) / 1000))} seconds.`),
-        { plain: true },
-      )
-    throw new Error('The check couldn’t read that address.')
-  }
+  /* a report stays saved for a few minutes, in seconds */
+  const SAVED = 300
 
   /* ---------- a report ---------- */
   let cur = null
-  function mount(r) {
+  function mount(r, late) {
     cur = r
     const m = $('#report'),
       h = host(r)
     dress(m)
     wire($('.gcard', m), r)
-    letter($('.gl', m), true)
-    behind(m, r)
+    if (!late) letter($('.gl', m), true)
+    behind(m, r, late)
     const fix = $('#rp-fix'),
       link = $('#rp-link')
     if (fix) fix.onclick = () => copy(fix, prompt(r))
@@ -1039,7 +1037,7 @@
             return
           }
           b.setAttribute('aria-busy', 'true')
-          location.href = '/?run=' + encodeURIComponent(h)
+          visit(h)
         }),
     )
     if ($('#rp-f'))
@@ -1122,11 +1120,53 @@
   AX.page = main.id
   AX.name = main.id === 'page' ? main.dataset.page : main.id === 'report' ? 'report' : ''
   onScroll()
-  if ($('#rp-data')) mount(JSON.parse($('#rp-data').textContent))
+  if ($('#rp-data')) mount(JSON.parse($('#rp-data').textContent), !!live)
   else if ($('.rh .glow', main)) {
     /* a report page with no report on it: the same field behind it, in no grade's color, set in the ten questions */
-    glow = new AX.Glow(WORDS)
+    if (!glow) glow = new AX.Glow(WORDS)
     glow.mount($('.rh .glow', main), '', WORDS)
+    glow.scan(false)
+  }
+  /* ---------- a check that was running ----------
+   wait.js showed it being asked, and it's still on the screen, lying over the page that has just arrived under it. The window prints
+   the first lines of the answer, the wait goes, and the report is there with its card empty: the answers land on it as they do on the home page */
+  if (live) {
+    const w = $('#wait'),
+      pre = $('.asks pre', w),
+      card = $('.rtop .gcard', main)
+    ;(async () => {
+      try {
+        /* the field is behind the new page now, so the wait lets it through */
+        root.classList.add('handing')
+        if (cur) {
+          const t = document.createElement('div')
+          t.innerHTML = P.answer(cur)
+          for (const l of [...t.children].slice(0, 3)) {
+            l.classList.add('ln')
+            pre.append(l)
+            pre.scrollTop = pre.scrollHeight
+            await wait(90)
+          }
+          $('.gbar', w).innerHTML = `<span><b>200</b> text/markdown</span><span>${cur.requests || cur.evidence.items.length} requests</span>`
+          await wait(560)
+        } else await wait(240)
+        w.classList.add('out')
+        await wait(230)
+      } finally {
+        /* the name and the card are on both pages, not always at the same height: each starts where the wait had it and settles */
+        const same = ['.crumb', 'h1', '.rtop .gcard'].map((q) => [$(q, main), $(q, w)]).map(([to, from]) => [to, from && to ? from.getBoundingClientRect().top - to.getBoundingClientRect().top : 0])
+        w.remove()
+        root.classList.remove('live', 'landed', 'handing')
+        main.classList.add('in')
+        for (const [el, dy] of same) if (el && Math.abs(dy) > 1 && Math.abs(dy) < 400) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' })
+        if (glow) glow.scan(false)
+        if (cur) {
+          letter($('.gl', card), true)
+          if (glow) glow.set(cur.grade, false, card)
+          land(card)
+        }
+      }
+    })()
   }
   if (main.id === 'home')
     document.addEventListener('click', (e) => {
@@ -1136,6 +1176,9 @@
     })
   /* back from another page: a browser can bring this one back as it was left, button still busy */
   addEventListener('pageshow', (e) => {
-    if (e.persisted) $$('[aria-busy]').forEach((b) => b.removeAttribute('aria-busy'))
+    if (!e.persisted) return
+    $$('[aria-busy]').forEach((b) => b.removeAttribute('aria-busy'))
+    /* and it no longer moves into the next page: that was for the report it went to (`visit`) */
+    $('#moves')?.remove()
   })
 }

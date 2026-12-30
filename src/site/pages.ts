@@ -54,7 +54,7 @@ const sheet = (id: string, name: string, fact: string, body: string, dk = false,
   `<section class="${dk ? 'dk up down' : 'lt'}${cls ? ' ' + cls : ''}"${id ? ` id="${id}"` : ''}>${dk ? '<canvas class="edge up" aria-hidden="true"></canvas>' : ''}<div class="wrap"><p class="rule"><span>${name}</span><span>${fact}</span></p>${body}</div>${dk ? '<canvas class="edge" aria-hidden="true"></canvas>' : ''}</section>`
 const head = (h: string, p: string) => `<div class="head"><h2>${h}</h2><p>${p}</p></div>`
 const form = (id: string, label: string) =>
-  `<form class="run" data-run><label class="sr" for="${id}">${label}</label><div class="field"><input id="${id}" name="domain" inputmode="url" enterkeyhint="go" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="your-api.com" maxlength="120"></div>${goo('Get', 'The grade').replace('type="button"', 'type="submit"')}</form>`
+  `<form class="run" data-run action="/"><label class="sr" for="${id}">${label}</label><div class="field"><input id="${id}" name="domain" inputmode="url" enterkeyhint="go" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="your-api.com" maxlength="120"></div>${goo('Get', 'The grade').replace('type="button"', 'type="submit"')}</form>`
 const when = (t: string, short = false) =>
   new Date(t)
     .toLocaleString('en-GB', {
@@ -617,14 +617,21 @@ ${end('Grade another.', '', 'dom3')}
 }
 
 /** The top of a report with nothing in it yet: the domain, and an empty card that says what's going on. The same field is behind it as behind a grade, in no grade's color. */
-const empty = (h: string, say: string, acts: string, none = false) =>
-  `<section class="rh dk down"><div class="glow" aria-hidden="true"></div><div class="wrap"><div class="rtop"><div class="rcopy"><p class="crumb"><a href="${H('top')}">api.qa</a><span>Report</span></p><h1 id="start" tabindex="-1"${h.length > 26 ? ' class="s"' : h.length > 16 ? ' class="m"' : ''} style="--n:${Math.max(6, h.length)}">${esc(h).replace(/\./g, '<wbr>.')}</h1><p class="sn">${esc(say)}</p>${acts ? `<div class="acts">${acts}</div>` : ''}</div><article class="gcard pp wait${none ? ' none' : ''}"><header><span class="raw">api.qa/${esc(h)}</span></header><div class="gtop"><div class="gl"><b>?</b></div><p class="gn"><b>–</b><span>of ${CHECKS.length}</span></p></div><div class="cells">${'<i></i>'.repeat(CHECKS.length)}</div><p class="gsay">${none ? 'No report yet.' : 'The answers will be here in a moment.'}</p></article></div></div></section>`
-/** What a browser shows while a check runs. The report takes its place on the same page. */
+const empty = (h: string, say: string, acts: string, none = false, more = '') =>
+  `<section class="rh dk down"><div class="glow" aria-hidden="true"></div><div class="wrap"><div class="rtop"><div class="rcopy"><p class="crumb"><a href="${H('top')}">api.qa</a><span>Report</span></p><h1 id="start" tabindex="-1"${h.length > 26 ? ' class="s"' : h.length > 16 ? ' class="m"' : ''} style="--n:${Math.max(6, h.length)}">${esc(h).replace(/\./g, '<wbr>.')}</h1><p class="sn">${esc(say)}</p>${acts ? `<div class="acts">${acts}</div>` : ''}${more}</div><article class="gcard pp wait${none ? ' none' : ''}"><header><span class="raw">api.qa/${esc(h)}</span></header><div class="gtop"><div class="gl"><b>?</b></div><p class="gn"><b>–</b><span>of ${CHECKS.length}</span></p></div><div class="cells">${'<i></i>'.repeat(CHECKS.length)}</div><p class="gsay">${none ? 'No report yet.' : 'The answers will be here in a moment.'}</p></article></div></div></section>`
+/** What a browser shows while a check runs. The report takes its place on the same page.
+ * The window under the words is the one the home page has: the command, then each request the check makes, as it makes it (site/js/wait.js). */
 export const waiting = (h: string) =>
-  `<main id="wait" class="rep">${empty(h, 'We’re asking it what an agent would ask. It takes a few seconds.', '')}</main>`
+  `<main id="wait" class="rep">${empty(
+    h,
+    'We’re asking it what an agent would ask. It takes a few seconds.',
+    '',
+    false,
+    `<div class="gterm asks"><p class="gcmd"><code><i>$ </i>curl https://api.qa/${esc(h)}</code></p><pre aria-label="What it has asked so far"></pre><p class="gbar"><span>Asking</span></p></div>`,
+  )}</main>`
 /** A domain with no report to show, and why. */
 export const unanswered = (h: string, title: string, say: string, again = true) =>
-  `<main id="page" class="rep" data-page="report" data-title="${esc(title)}: ${esc(h)}">${empty(h, say, again ? btn('Try it again', `href="/?run=${encodeURIComponent(h)}"`) : '', true)}${end('Grade another.', '', 'dom3')}</main>`
+  `<main id="page" class="rep" data-page="report" data-title="${esc(title)}: ${esc(h)}">${empty(h, say, again ? btn('Try it again', `href="/${encodeURIComponent(h)}"`) : '', true)}${end('Grade another.', '', 'dom3')}</main>`
 
 // ---------- the other pages. Each is a title, a line and a list of blocks, so it can be read as a page or as markdown
 const top = (p: Head, extra = '') =>

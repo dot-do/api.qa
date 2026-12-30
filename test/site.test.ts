@@ -133,6 +133,10 @@ describe('the files the pages ask for', () => {
       const asked = new Set([...site.homePage('v1').matchAll(/(?:href|src)="\/_site\/([^"?]+)/g)].map((m) => m[1]!))
       expect([...asked].sort()).toEqual(['geist-mono.woff2', 'geist.woff2', 'site.css', 'site.js'])
       for (const file of asked) expect(existsSync(join(out, file)), file).toBe(true)
+      // The page shown while a check runs has one more, which no other page asks for.
+      expect(existsSync(join(out, 'wait.js'))).toBe(true)
+      expect(site.reportStart('good.example', 'v1')).toContain('src="/_site/wait.js?v=v1"')
+      expect(site.homePage('v1')).not.toContain('wait.js')
       const css = readFileSync(join(out, 'site.css'), 'utf8')
       for (const m of css.matchAll(/url\(\.?\/?([^)"']+\.woff2)\)/g))
         expect(existsSync(join(out, m[1]!)), m[1]).toBe(true)
@@ -278,11 +282,115 @@ describe('a check that takes a while', () => {
     }
   }, 20_000)
 
+  it('tells the page each request as the check makes it, and what came back', async () => {
+    const whole = async (a: App, headers: Record<string, string> = browser) => {
+      const res = await get(a, '/good.example', headers)
+      return { res, html: await res.text() }
+    }
+    const { res, html } = await whole(app({ externalFetcher: slow() }))
+    // Only the waiting page asks for the script that prints them, and it has the window they're printed in.
+    expect(html).toContain('<script type="module" async src="/_site/wait.js')
+    expect(html).toContain('<div class="gterm asks"><p class="gcmd"><code><i>$ </i>curl https://api.qa/good.example</code>')
+    const told = [...html.matchAll(/<script>self\.AXW&&AXW\((.*?)\)<\/script>/g)].map((m) => JSON.parse(m[1]!) as number | [number, ...unknown[]])
+    const asked = told.filter((e): e is [number, string, string, string] => Array.isArray(e) && typeof e[1] === 'string')
+    const answered = told.filter((e): e is [number, number] => Array.isArray(e) && typeof e[1] === 'number')
+    expect(asked.length).toBeGreaterThan(5)
+    expect(asked[0]).toEqual([0, 'GET', '/', '*/*'])
+    // Every request is told twice, in order: when it's made and when it's answered. They are the report's own requests.
+    expect(answered.map((e) => e[0]).sort((x, y) => x - y)).toEqual(asked.map((e) => e[0]))
+    expect(answered.every((e) => e[1] === 200 || e[1] === 404 || e[1] === 402)).toBe(true)
+    const report = JSON.parse(/<script type="application\/json" id="rp-data">(.*?)<\/script>/s.exec(html)![1]!) as { evidence: { items: unknown[] } }
+    expect(asked).toHaveLength(report.evidence.items.length)
+    // The last word is that it's done, and it comes before the report.
+    expect(told.at(-1)).toBe(0)
+    expect(html.indexOf('AXW(0)')).toBeLessThan(html.indexOf('id="report"'))
+    expect(html.lastIndexOf('AXW([')).toBeLessThan(html.indexOf('AXW(0)'))
+    // A line is worth something only as it happens, so nobody on the way may hold the page back to pack it.
+    expect(res.headers.get('cache-control')).toBe('no-store, no-transform')
+    expect(res.headers.get('content-encoding')).toBeNull()
+    expect((await whole(app({ externalFetcher: slow() }), { ...browser, 'cf-connecting-ip': '::1' })).res.headers.get('content-encoding')).toBe('identity')
+    // Nothing answering is told as it is.
+    const none = await whole(app({ externalFetcher: slow(true) }))
+    expect(none.html).toMatch(/AXW\(\[0,0\]\)/)
+    expect(none.html).not.toMatch(/AXW\(\[\d+,200\]\)/)
+    // The home page's own script watches the same way.
+    expect((await whole(app({ externalFetcher: slow() }), { accept: HTML, 'x-watch': '1' })).html).toContain('AXW([0,"GET","/","*/*"])')
+  }, 30_000)
+
+  it('says none of that to anyone who isn’t watching', async () => {
+    for (const accept of [HTML, 'application/json', 'text/markdown', '*/*']) {
+      const res = await get(app({ externalFetcher: slow() }), '/good.example', { accept })
+      const body = await res.text()
+      expect(body, accept).not.toContain('AXW')
+      expect(body, accept).not.toContain('wait.js')
+      expect(res.headers.get('cache-control'), accept).toBeNull()
+    }
+    // A script that says it navigates but wants JSON gets JSON.
+    const res = await get(app({ externalFetcher: slow() }), '/good.example', { accept: 'application/json', 'sec-fetch-mode': 'navigate', 'x-watch': '1' })
+    expect(res.headers.get('content-type')).toContain('application/json')
+    expect((await res.json()).grade).toBe('A+')
+  }, 30_000)
+
   it('gives a link preview the whole page at once, because it only reads the title', async () => {
     const html = await text(app({ externalFetcher: slow() }), '/good.example')
     expect(html).toContain('<title>good.example gets an A+ from api.qa</title>')
     expect(html).not.toContain('id="wait"')
   }, 20_000)
+})
+
+describe('typing a domain', () => {
+  it('goes to that domain’s own page, with or without a script', async () => {
+    // Every form is a real one: without a script the browser asks for /?domain=…
+    for (const path of PAGES) {
+      const forms = (await text(app(), path)).match(/<form[^>]*data-run[^>]*>.*?<\/form>/gs) ?? []
+      for (const f of forms) {
+        expect(f, path).toMatch(/^<form[^>]* action="\/"/)
+        expect(f, path).toContain('name="domain"')
+      }
+      if (path === '/') expect(forms).toHaveLength(2)
+    }
+    const to = async (q: string, accept = HTML) => {
+      const res = await get(app(), `/?${q}`, { accept })
+      return res.status === 303 ? res.headers.get('location') : res.status
+    }
+    expect(await to('domain=good.example')).toBe('/good.example')
+    expect(await to(`domain=${encodeURIComponent('https://www.Good.example/')}`)).toBe('/good.example')
+    // The link the old pages had.
+    expect(await to('run=good.example')).toBe('/good.example')
+    // Not a domain: the home page, as before.
+    expect(await to('domain=nonsense')).toBe(200)
+    expect(await to(`domain=${encodeURIComponent('a b')}`)).toBe(200)
+    // A pasted address with a path is that domain.
+    expect(await to(`domain=${encodeURIComponent('good.example/docs?x=1')}`)).toBe('/good.example')
+    expect(await to('domain=')).toBe(200)
+  })
+
+  it('changes nothing for an agent that asks for the home page', async () => {
+    for (const accept of ['*/*', 'text/markdown', 'application/json']) {
+      const plain = await get(app(), '/', { accept })
+      const typed = await get(app(), '/?domain=good.example', { accept })
+      expect(typed.status, accept).toBe(plain.status)
+      expect(typed.headers.get('content-type'), accept).toBe(plain.headers.get('content-type'))
+      expect(await typed.text(), accept).toBe(await plain.text())
+    }
+  })
+
+  it('never puts it among the home page’s own three reports', async () => {
+    const cache = new ReportCache(new MemoryKV(), 300)
+    const a = app({ cache })
+    const tabs = async () => [...(await text(a, '/')).matchAll(/<button[^>]*role="tab"[^>]*data-d="([^"]+)"/g)].map((m) => m[1])
+    const before = await tabs()
+    expect(before).toHaveLength(3)
+    await text(a, '/good.example')
+    expect(await cache.getSample('good.example')).toBeNull()
+    expect(await tabs()).toEqual(before)
+  })
+
+  it('and trying again is the same address, so the check runs on its own page', async () => {
+    const html = await text(app({ externalFetcher: () => Promise.reject(new Error('down')) }), '/down.example')
+    expect(html).toContain('href="/down.example"')
+    expect(html).not.toContain('?run=')
+  })
 })
 
 describe('share images', () => {
