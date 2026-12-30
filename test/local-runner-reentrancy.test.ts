@@ -28,6 +28,13 @@ const req = (seed: number, sandbox = false): ExecRunRequest => ({
   digest: `sha256:${seed}`,
 })
 const ok = async () => new Response(JSON.stringify({ ok: true }), { headers: { 'content-type': 'application/json' } })
+/**
+ * Two tests below really ask the network for a name that cannot resolve. How
+ * long a resolver takes to say no is the machine's business (about 4 s on
+ * macOS, more under load), not what they check, so they get room past
+ * vitest's 5 s default.
+ */
+const SLOW_DNS = 30_000
 
 describe('localExecRunner reentrancy', () => {
   it('serializes overlapping runs: every run registers and passes its own suite', async () => {
@@ -63,7 +70,7 @@ describe('localExecRunner reentrancy', () => {
       if (out.status !== 'ran') return
       for (const r of out.results) expect(String(r.reason ?? '')).not.toMatch(/call stack/i)
       expect(hops).toBe(0) // the gate reached the platform fetch directly
-    })
+    }, SLOW_DNS)
   })
 })
 
@@ -75,5 +82,5 @@ describe('Observer default transport as the gate\'s real fetch (the discovery wi
     expect(out.status).toBe('ran')
     if (out.status !== 'ran') return
     for (const r of out.results) expect(String(r.reason ?? '')).not.toMatch(/call stack/i)
-  })
+  }, SLOW_DNS)
 })
