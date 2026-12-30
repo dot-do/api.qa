@@ -209,7 +209,8 @@ const review = (r: Report): object => ({
 const nobody = (r: Report): string => unanswered(host(r), 'Nothing answered', sentence(r))
 const reportBody = (r: Report): string => report(r, { same: OURS[host(r)] }) + embed('rp-data', slim(r))
 
-export function reportPage(r: Report, version: string): string {
+/** A report's page. `again` is for one that was kept and is being sent while a new check is still to be made: the page asks for the new one itself (site/js/qa.js, "a report that was kept"). */
+export function reportPage(r: Report, version: string, again = false): string {
   const h = host(r)
   if (silent(r))
     return open({ title: `Nothing answered at ${h}`, description: sentence(r), ...CARD, version, moves: true }) + nobody(r) + close()
@@ -224,6 +225,7 @@ export function reportPage(r: Report, version: string): string {
       data: review(r),
     }) +
     reportBody(r) +
+    (again ? '<script>self.AXagain=1</script>' : '') +
     close()
   )
 }

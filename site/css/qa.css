@@ -1310,6 +1310,10 @@ section > .wrap > .acts {
 .crumb a {
   transition: color 0.2s;
 }
+/* a kept report being checked again says so here, on the one line */
+.crumb .ag {
+  white-space: nowrap;
+}
 @media (hover: hover) {
   .crumb a:hover {
     color: var(--fg);

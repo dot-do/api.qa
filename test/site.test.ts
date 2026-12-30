@@ -488,6 +488,95 @@ describe('the home page’s reports', () => {
   })
 })
 
+describe('opening one of the home page’s reports', () => {
+  const browser = { accept: HTML, 'sec-fetch-mode': 'navigate' }
+  const day = Date.parse('2030-01-01T00:00:00Z')
+  const recorded = site.SAMPLES.find((s) => site.host(s) === 'example.com')!
+  const answers = makeFetcher(goodTargetRoutes('https://example.com'), 'https://example.com')
+  /** An app whose check can be counted and switched off. */
+  const made = (up = true) => {
+    const cache = new ReportCache(new MemoryKV(), 300)
+    const state = { asked: 0, up }
+    const a = app({
+      cache,
+      now: () => day,
+      externalFetcher: (url, init) => {
+        state.asked++
+        return state.up ? answers(url, init) : Promise.reject(new Error('down'))
+      },
+    })
+    return { a, cache, state }
+  }
+
+  it('shows a browser the kept one at once, under its own date, and checks nothing to do it', async () => {
+    const { a, cache, state } = made()
+    const res = await get(a, '/example.com', browser)
+    const page = await res.text()
+    expect(res.status).toBe(200)
+    expect(res.headers.get('x-cache')).toBe('STALE')
+    expect(res.headers.get('cache-control')).toBe('no-store')
+    expect(res.headers.get('age')).toBe(String(Math.floor((day - Date.parse(recorded.verifiedAt)) / 1000)))
+    expect(page).toContain('id="report"')
+    expect(page).toContain(`data-grade="${recorded.grade}"`)
+    expect(page).toContain(`datetime="${recorded.verifiedAt}"`)
+    // the page is told to ask for the new one itself
+    expect(page).toContain('self.AXagain=1')
+    expect(page).not.toContain('id="wait"')
+    expect(state.asked).toBe(0)
+    expect(await cache.getDomain('example.com', day)).toBeNull()
+  })
+
+  it('gives the page the new one when it asks, and a browser that comes while that’s saved gets it as it is', async () => {
+    const { a, state } = made()
+    await get(a, '/example.com', browser)
+    const again = await (await get(a, '/example.com', { accept: HTML, 'x-watch': '1' })).text()
+    expect(state.asked).toBeGreaterThan(0)
+    expect(again).toContain('id="report"')
+    expect(again).toContain('data-grade="A+"')
+    expect(again).not.toContain('self.AXagain=1')
+    const asked = state.asked
+    const res = await get(a, '/example.com', browser)
+    const page = await res.text()
+    expect(res.headers.get('x-cache')).toBe('HIT')
+    expect(page).toContain('data-grade="A+"')
+    expect(page).not.toContain('self.AXagain=1')
+    expect(state.asked).toBe(asked)
+  })
+
+  it('keeps the kept one, and its date, when the new check finds nothing there', async () => {
+    const { a, cache, state } = made(false)
+    const again = await (await get(a, '/example.com', { accept: HTML, 'x-watch': '1' })).text()
+    expect(state.asked).toBeGreaterThan(0)
+    // nothing the page could put in the old one's place
+    expect(again).not.toContain('id="report"')
+    expect(await cache.getSample('example.com')).toBeNull()
+    const page = await (await get(a, '/example.com', browser)).text()
+    expect(page).toContain(`data-grade="${recorded.grade}"`)
+    expect(page).toContain(`datetime="${recorded.verifiedAt}"`)
+    expect(page).toContain('self.AXagain=1')
+    // and nothing else is told anything different: the JSON still has what the check found
+    expect(await (await get(a, '/example.com', { accept: 'application/json' })).json()).toMatchObject({ grade: 'F' })
+  })
+
+  it('still makes a script, a crawler and the JSON wait for a new check, as before', async () => {
+    const others: Record<string, string>[] = [{ accept: 'application/json' }, { accept: HTML }, { accept: 'text/markdown' }, { accept: 'application/json', 'sec-fetch-mode': 'navigate' }]
+    for (const headers of others) {
+      const { a, state } = made()
+      const body = await (await get(a, '/example.com', headers)).text()
+      expect(state.asked).toBeGreaterThan(0)
+      expect(body).not.toContain('self.AXagain=1')
+      expect(body).toContain('A+')
+    }
+  })
+
+  it('is only for those reports: any other domain is checked while the browser waits', async () => {
+    const { a, state } = made()
+    const page = await (await get(a, '/good.example', browser)).text()
+    expect(state.asked).toBeGreaterThan(0)
+    expect(page).not.toContain('self.AXagain=1')
+  })
+})
+
 describe('POST /verify', () => {
   const post = (a: App, accept: string): Promise<Response> =>
     a.fetch(

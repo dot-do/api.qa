@@ -91,6 +91,20 @@ such as A-.
   back at once, so the page goes straight to it without showing a check that
   isn't being made. Nothing is added to the home page's three reports. The check
   runs once: the report page that opens is the saved one.
+- **The home page's own reports open at once.** `/apis.ax`, `/api.qa` and
+  `/example.com` are the reports the home page keeps (`sample:{domain}`, no
+  expiry), and the menu's Report link goes to one of them. A browser that opens
+  one when there's no saved report under five minutes old is sent the kept one
+  straight away, under its own date (`x-cache: STALE`, `cache-control: no-store`);
+  no check is made to answer it. The page then asks for the new one itself, with
+  the home form's request (`x-watch: 1`), says how old the kept one is while it
+  does ("19 hours old, checking again" in the line above the name), and puts the
+  new report in the old one's place where it stands (`site/js/qa.js`, "a report
+  that was kept"). If the new check fails or nothing answers, the kept report
+  stays, under its own date. Only a browser's own navigation gets this: a script,
+  a crawler, the JSON and the markdown wait for a new check as before. A browser
+  with scripts off sees the kept report and its date, and no new check is made
+  for it.
 - **When nothing answers, people get a page that says so,** because it's usually a
   typo. The JSON still has the F.
 - **`Vary: accept`** on every answer. Without it, going back in a browser can show

@@ -817,12 +817,34 @@ export function createApp(
             const isSelf = domain === 'api.qa'
             const bypass = isSelf // loopback self-verification is never cached / gated
 
+            // A browser opening one of the home page's own reports isn't kept waiting for a new check. That report is kept
+            // without expiry, so it's sent at once, under its own date, and the page then asks for the new one itself
+            // (x-watch, the request further down) and puts it in when it's done. Nothing but a browser's own navigation
+            // gets it: a script, a crawler and the JSON are answered as before.
+            const keptFirst =
+              page &&
+              !accept.includes('application/json') &&
+              request.headers.get('sec-fetch-mode') === 'navigate' &&
+              request.headers.get('x-watch') !== '1' &&
+              site.SAMPLES.some((s) => site.host(s) === domain)
+
             // 1. Serve a fresh cached verdict without re-probing the target.
             let staleHit: CacheHit<VerificationReport> | null = null
             if (!bypass && cache) {
               const hit = await cache.getDomain(domain, now())
-              if (hit?.fresh) return respondReport(hit.report, accept, version, { cache: 'HIT', ageMs: hit.ageMs })
+              // A new check that found nothing there doesn't take the kept report's place: that browser still gets the kept one.
+              if (hit?.fresh && !(keptFirst && site.silent(hit.report))) return respondReport(hit.report, accept, version, { cache: 'HIT', ageMs: hit.ageMs })
               staleHit = hit
+            }
+
+            // 1b. The kept report, at once. Nothing is checked or reserved by this answer.
+            if (keptFirst) {
+              const kept = (await samples()).find((s) => site.host(s) === domain)
+              if (kept && !site.silent(kept))
+                return html(site.reportPage(kept, version, true), 200, {
+                  ...cacheHeaders({ cache: 'STALE', ageMs: Math.max(0, now() - Date.parse(kept.verifiedAt)) }),
+                  'cache-control': 'no-store',
+                })
             }
 
             // 2. Cross-isolate cooldown before probing a third party.

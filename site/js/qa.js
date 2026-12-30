@@ -1131,6 +1131,72 @@
     glow.mount($('.rh .glow', main), '', WORDS)
     glow.scan(false)
   }
+  /* ---------- a report that was kept ----------
+   One of the home page's own reports is sent the moment it's asked for, as it was last kept, so nobody waits for a check
+   to read it (src/worker.ts, "1b"). It says how old it is and that it's being checked again, and this asks for the new
+   one: the same request the home page's form makes. When it comes it takes the old one's place where it stands, with the
+   page where the reader had it. If the check fails, or nothing answers, the kept one stays, under its own date */
+  const old = (t) => {
+    const m = Math.max(1, Math.round((Date.now() - Date.parse(t)) / 60000)),
+      n = m < 60 ? m : m < 2880 ? Math.round(m / 60) : Math.round(m / 1440),
+      u = m < 60 ? 'minute' : m < 2880 ? 'hour' : 'day'
+    /* a phone's line has room for the short form only, and the line mustn't turn: it would push the page down, then let it back up */
+    return phone() ? `${n}${u[0]} old` : `${n} ${u}${n === 1 ? '' : 's'} old`
+  }
+  const again = async (was) => {
+    const h = host(was),
+      note = document.createElement('span')
+    note.className = 'ag'
+    note.setAttribute('role', 'status')
+    note.textContent = `${old(was.verifiedAt)}, checking again`
+    $('#report .crumb').append(note)
+    let doc = null
+    try {
+      /* someone else may have it being checked this second: then it's asked for again shortly, a few times at most */
+      for (let i = 0; i < 4 && !doc; i++) {
+        const res = await fetch('/' + h, { headers: { accept: 'text/html', 'x-watch': '1' }, cache: 'no-store' })
+        if (res.status === 429) await wait(clamp((Number(res.headers.get('retry-after')) || 2) * 1000, 1000, 8000))
+        else if (res.ok) doc = new DOMParser().parseFromString(await res.text(), 'text/html')
+        else break
+      }
+    } catch (e) {
+      doc = null
+    }
+    const next = doc && $('main#report', doc),
+      data = doc && $('#rp-data', doc),
+      r = next && data ? JSON.parse(data.textContent) : null
+    if (!r || !(Date.parse(r.verifiedAt) > Date.parse(was.verifiedAt))) return note.remove()
+    const put = () => {
+      const m = $('#report'),
+        y = scrollY,
+        open = $$('details', m).map((d) => d.open),
+        on = $$('.rtop .cells button', m).findIndex((b) => b.classList.contains('on')),
+        same = r.grade === was.grade
+      m.replaceWith(next)
+      $('#rp-data').textContent = data.textContent
+      document.title = next.dataset.title || doc.title
+      source = ''
+      /* the same grade is simply there. A new one is drawn in, so it's seen to have changed */
+      mount(r, same)
+      if (same) {
+        letter($('.gl', next))
+        if (glow) glow.set(r.grade, true)
+      }
+      const D = $$('details', next)
+      if (D.length === open.length) D.forEach((d, i) => (d.open = open[i]))
+      if (on >= 0) $$('.rtop .cells button', next)[on]?.click()
+      scrollTo({ top: y, behavior: 'instant' })
+    }
+    /* someone reading it the way an agent does is left to: the page changes when they're back */
+    if (root.dataset.view !== 'agent') return put()
+    const seen = new MutationObserver(() => {
+      if (root.dataset.view === 'agent') return
+      seen.disconnect()
+      put()
+    })
+    seen.observe(root, { attributes: true, attributeFilter: ['data-view'] })
+  }
+  if (self.AXagain && cur && main.id === 'report') again(cur)
   /* ---------- a check that was running ----------
    wait.js showed it being asked, and it's still on the screen, lying over the page that has just arrived under it.
    The report is ready, so it's shown: what was said about the wait goes, and the report is there. Someone who watched
