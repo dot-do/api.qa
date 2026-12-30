@@ -25,7 +25,7 @@ import { verifyTarget, rejudge } from './verify.js'
 import { VITEST_RUNNER, type ExecSuiteRunner } from './exec/dialect.js'
 import { unavailableExecRunner, workerLoaderExecRunner, type WorkerLoaderLike } from './exec/runner.js'
 import { verifyPinnedSpec, verifySuite, parseSuite, type PinnedReport, type SuiteReport } from './pinned.js'
-import { pinnedMarkdown, suiteMarkdown } from './render.js'
+import { reportMarkdown, pinnedMarkdown, suiteMarkdown } from './render.js'
 import * as site from './site/serve.js'
 import { gradeImage, homeImage } from './site/share.js'
 import { favicon } from './icons.js'
@@ -918,7 +918,7 @@ export function createApp(
           let staleHit: CacheHit<VerificationReport> | null = null
           if (!bypass && cache) {
             const hit = await cache.getDomain(body.target, now())
-            if (hit?.fresh) return respondReport(hit.report, accept, version, { cache: 'HIT', ageMs: hit.ageMs })
+            if (hit?.fresh) return respondReport(hit.report, accept, version, { cache: 'HIT', ageMs: hit.ageMs }, reportMarkdown)
             staleHit = hit
           }
           if (!bypass && cooldown) {
@@ -929,7 +929,7 @@ export function createApp(
                   cache: 'STALE',
                   ageMs: staleHit.ageMs,
                   retryAfterMs: decision.retryAfterMs,
-                })
+                }, reportMarkdown)
               return cooldownResponse(decision, body.target)
             }
           }
@@ -942,7 +942,7 @@ export function createApp(
             execRunner,
           })
           if (!bypass && cache) await cache.putDomain(body.target, report, now())
-          return respondReport(report, accept, version, { cache: bypass ? undefined : 'MISS' })
+          return respondReport(report, accept, version, { cache: bypass ? undefined : 'MISS' }, reportMarkdown)
         }
 
         if (request.method === 'POST' && path === '/suite') {
@@ -1400,11 +1400,22 @@ function cacheHeaders(meta?: CacheMeta): Record<string, string> {
   return h
 }
 
-function respondReport(report: VerificationReport, accept: string, version: string, meta?: CacheMeta): Response {
+/**
+ * A report, in the reader's format. `markdown` is the site's words for
+ * GET /{domain}, the address the pages show. POST /verify passes the checker's
+ * own (src/render.ts), so a script that posts gets what it always has.
+ */
+function respondReport(
+  report: VerificationReport,
+  accept: string,
+  version: string,
+  meta?: CacheMeta,
+  markdown: (report: VerificationReport) => string = site.reportMd,
+): Response {
   const headers = cacheHeaders(meta)
   if (accept.includes('application/json')) return json(report, 200, headers)
   if (accept.includes('text/html')) return html(site.reportPage(report, version), 200, headers)
-  return text(site.reportMd(report), 200, headers)
+  return text(markdown(report), 200, headers)
 }
 
 /** How long a browser looks at a blank tab before it gets the top of the page. */

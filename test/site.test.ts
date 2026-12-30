@@ -12,6 +12,8 @@ import { join, resolve } from 'node:path'
 import { MemoryKV, ReportCache } from '../src/cache.js'
 import { MemoryCooldown } from '../src/cooldown.js'
 import type { Fetcher } from '../src/http.js'
+import type { VerificationReport } from '../src/types.js'
+import { reportMarkdown } from '../src/render.js'
 import { CHECKS } from '../src/site/checks.js'
 import * as site from '../src/site/serve.js'
 import { homeImage } from '../src/site/share.js'
@@ -355,6 +357,33 @@ describe('the home page’s reports', () => {
     const perfect = { ...qa, target: ax.target }
     expect(words(site.homePage('v1', [perfect, qa, ex]))).toContain('one that example.com still has')
     expect(site.homePage('v1', [perfect, qa])).not.toContain('Every no comes with')
+  })
+})
+
+describe('POST /verify', () => {
+  const post = (a: App, accept: string): Promise<Response> =>
+    a.fetch(
+      new Request('https://api.qa/verify', {
+        method: 'POST',
+        headers: { accept, 'content-type': 'application/json' },
+        body: JSON.stringify({ target: 'https://good.example' }),
+      }),
+    )
+
+  it('answers a script as it did before the site: the checker’s own markdown, or the JSON', async () => {
+    const a = app({ cache: new ReportCache(new MemoryKV(), 300) })
+    const json = await post(a, 'application/json')
+    expect(json.headers.get('content-type')).toContain('application/json')
+    const report = (await json.json()) as VerificationReport
+    expect(report.$type).toBe('VerificationReport')
+    // The second answer is the saved report, so it's the same one.
+    for (const accept of ['*/*', 'text/markdown']) {
+      const md = await post(a, accept)
+      expect(md.headers.get('content-type')).toContain('text/markdown')
+      expect(await md.text()).toBe(reportMarkdown(report))
+    }
+    // GET /{domain} is the address the site shows, so it has the site's words.
+    expect(await text(a, '/good.example', '*/*')).toBe(site.reportMd(report))
   })
 })
 
