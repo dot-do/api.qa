@@ -213,6 +213,19 @@ describe('a report', () => {
     expect(res.status).toBe(400)
     expect(await res.text()).toContain('Only an address on the public internet can be checked.')
   })
+
+  it('answers a browser when the check itself breaks, the way it answers a script', async () => {
+    // A signing key that can't be read stops every check before it asks anything.
+    const broken = (): App => createApp({ SIGNING_KEY: 'not a key' }, { externalFetcher: good, externalDelayMs: 0 })
+    const script = await get(broken(), '/good.example', { accept: '*/*' })
+    expect(script.status).toBe(500)
+    const browsers: Record<string, string>[] = [{ accept: HTML }, { accept: HTML, 'sec-fetch-mode': 'navigate' }]
+    for (const headers of browsers) {
+      const res = await get(broken(), '/good.example', headers)
+      expect(res.status).toBe(500)
+      expect(await res.json()).toEqual(await script.clone().json())
+    }
+  })
 })
 
 describe('a check that takes a while', () => {

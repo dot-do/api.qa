@@ -849,7 +849,8 @@ export function createApp(
             }
             const meta: CacheMeta = { cache: bypass ? undefined : 'MISS' }
             if (!page || accept.includes('application/json')) return respondReport(await run(), accept, version, meta)
-            return respondWhenDone(run(), domain, request.headers.get('sec-fetch-mode') === 'navigate', version, meta)
+            // Awaited, so a check that breaks is answered by the `catch` below like everything else here.
+            return await respondWhenDone(run(), domain, request.headers.get('sec-fetch-mode') === 'navigate', version, meta)
           }
         }
 
