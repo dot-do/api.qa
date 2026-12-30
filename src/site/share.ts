@@ -6,6 +6,7 @@
  * It's the top of a report page: the grade on a card, in front of a sheet of
  * characters in the grade's color.
  */
+import { logoAt } from '../icons.js'
 import { host, sentence, whole, type Report } from './checks.js'
 import { micro } from './pages.js'
 
@@ -134,20 +135,45 @@ function sheet(words: string, [deep, middle, bright]: [string, string, string], 
 const svg = (body: string): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="${COAL}"/>${body}</svg>`
 
-/** A grade printed over with the requests and answers it was judged from, the way it is on the page. */
-function letter(grade: string, words: string, x: number, base: number, height: number, color: string): string {
+/** Where Geist's ink starts and ends in each letter of a grade, and how far it moves along, in ems. */
+const EDGES: Record<string, [start: number, end: number, step: number]> = {
+  A: [0.019, 0.69, 0.709],
+  B: [0.08, 0.641, 0.695],
+  C: [0.043, 0.686, 0.724],
+  D: [0.08, 0.669, 0.708],
+  F: [0.08, 0.555, 0.6],
+  '+': [0.04, 0.526, 0.566],
+  '-': [0.039, 0.379, 0.418],
+}
+const TIGHT = -0.06
+/**
+ * A grade printed over with the requests and answers it was judged from, the way
+ * it is on the page. Its ink is centered on `cx`, `cy`: a letter's own spacing is
+ * uneven, so centering that would leave an F or a C to one side.
+ */
+function letter(grade: string, words: string, cx: number, cy: number, height: number, color: string): string {
   const size = height / 0.71,
+    base = cy + height / 2,
     lh = 11.5,
     text = words || 'api.qa ',
     n = 76
+  const edges = [...grade].map((c) => EDGES[c] ?? EDGES.A!),
+    start = edges[0]![0],
+    end = edges.slice(0, -1).reduce((w, e) => w + e[2] + TIGHT, 0) + edges[edges.length - 1]![1]
+  const x = cx - ((start + end) / 2) * size,
+    left = x + start * size
   const lines = Array.from(
     { length: Math.ceil(height / lh) + 1 },
     (_, i) =>
-      `<text x="${x}" y="${(base - height + 8 + i * lh).toFixed(1)}" font-family="Geist Mono" font-weight="500" font-size="8.4" fill="${BONE}" fill-opacity="${(0.42 + hash(i, 3) * 0.2).toFixed(2)}">${esc((text + text).slice((i * n) % text.length, ((i * n) % text.length) + n))}</text>`,
+      `<text x="${left.toFixed(1)}" y="${(base - height + 8 + i * lh).toFixed(1)}" font-family="Geist Mono" font-weight="500" font-size="8.4" fill="${BONE}" fill-opacity="${(0.42 + hash(i, 3) * 0.2).toFixed(2)}">${esc((text + text).slice((i * n) % text.length, ((i * n) % text.length) + n))}</text>`,
   ).join('')
-  const glyph = `<text x="${x - size * 0.02}" y="${base}" font-family="Geist" font-weight="600" font-size="${size.toFixed(1)}" letter-spacing="${(-0.06 * size).toFixed(1)}"`
+  const glyph = `<text x="${x.toFixed(1)}" y="${base}" font-family="Geist" font-weight="600" font-size="${size.toFixed(1)}" letter-spacing="${(TIGHT * size).toFixed(1)}"`
   return `<clipPath id="g">${glyph}>${esc(grade)}</text></clipPath>${glyph} fill="${color}">${esc(grade)}</text><g clip-path="url(#g)">${lines}</g>`
 }
+
+/** The logo and the name, top left. */
+const name = (x: number): string =>
+  logoAt(x, 71, 4, BONE, '#48CD91') + type('api.qa', x + 60, 107, 34, BONE, { weight: 600 })
 
 /** The picture for a report. */
 export function gradeImage(report: Report): string {
@@ -185,7 +211,7 @@ export function gradeImage(report: Report): string {
     })
   return svg(
     sheet(words, ramp, 0.56) +
-      type('api.qa', left, 106, 34, BONE, { weight: 600 }) +
+      name(left) +
       lines
         .map((l, i) =>
           type(l, left - size * 0.05, top + size * 0.8 + i * size * 0.98, size, BONE, {
@@ -201,7 +227,7 @@ export function gradeImage(report: Report): string {
         .join('') +
       type(`curl https://api.qa/${h.length > 30 ? `${h.slice(0, 29)}…` : h}`, left, 562, 20, MUTED, { mono: true }) +
       `<rect x="${card.x}" y="${card.y}" width="${card.w}" height="${card.h}" rx="10" fill="${BONE}"/>` +
-      letter(r.grade, words, cx, card.y + 326, tall, color) +
+      letter(r.grade, words, card.x + card.w / 2, card.y + 362 / 2, tall, color) +
       items
         .map(
           (i, n) =>
@@ -217,24 +243,6 @@ export function gradeImage(report: Report): string {
 export function homeImage(): string {
   const words =
     'GET / GET /llms.txt GET /.well-known/agents.json GET /icp.json GET /openapi.json 200 text/markdown 402 application/json Accept: */* '
-  const scale: [string, string][] = [
-    ['A+', '10'],
-    ['A', '9'],
-    ['B', '7'],
-    ['C', '5'],
-    ['D', '3'],
-    ['F', '0'],
-  ]
-  return svg(
-    sheet(words, RAMP['A+']!, 0.6) +
-      type('api.qa', 72, 106, 34, BONE, { weight: 600 }) +
-      type('Can an agent', 66, 296, 118, BONE, { weight: 600, tracking: -0.05 }) +
-      type('use your API?', 66, 412, 118, BONE, { weight: 600, tracking: -0.05 }) +
-      scale
-        .map(
-          ([g], i) =>
-            `<rect x="${72 + i * 92}" y="478" width="84" height="84" rx="8" fill="${BONE}"/>${type(g, 72 + i * 92 + 42 + (g === 'A+' ? -1 : 0), 536, 44, GRADE[g]!, { weight: 600, tracking: -0.05, anchor: 'middle' })}`,
-        )
-        .join(''),
-  )
+  const line = (s: string, y: number): string => type(s, 66, y, 134, BONE, { weight: 600, tracking: -0.05 })
+  return svg(sheet(words, RAMP['A+']!, 0.6) + name(72) + line('Can an agent', 428) + line('use your API?', 558))
 }

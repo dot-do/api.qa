@@ -28,14 +28,7 @@ import { verifyPinnedSpec, verifySuite, parseSuite, type PinnedReport, type Suit
 import { pinnedMarkdown, suiteMarkdown } from './render.js'
 import * as site from './site/serve.js'
 import { gradeImage, homeImage } from './site/share.js'
-import { sealDocument } from './icons.js'
-
-/**
- * Favicon ground + mark. scripts/gen-assets.mjs reads them from here to draw the
- * PNG icons in src/assets.ts, so change them here and run it again.
- */
-export const FAVICON_GROUND = 'oklch(0.185 0.014 210)'
-export const FAVICON_MARK = 'oklch(0.760 0.128 178)'
+import { favicon } from './icons.js'
 import {
   assetBytes,
   APPLE_TOUCH_ICON_PNG_BASE64,
@@ -780,12 +773,7 @@ export function createApp(
           // be treated as a domain to verify — minting a signed Grade F report
           // (and firing a live outbound probe) on every browser visit.
           if (path === '/favicon.svg') {
-            // currentColor has nothing to inherit from in a favicon context, so
-            // the mark is resolved against the dark plate at both theme settings.
-            return asset(
-              sealDocument({ size: 32, color: FAVICON_MARK, background: FAVICON_GROUND }),
-              'image/svg+xml',
-            )
+            return asset(favicon, 'image/svg+xml')
           }
           if (path === '/favicon.ico') {
             return asset(assetBytes(FAVICON_PNG_BASE64), 'image/png')

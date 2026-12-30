@@ -625,6 +625,31 @@ dt {
   font-size: 15px;
   letter-spacing: 0.01em;
 }
+/* the logo. In the header each of its squares is exactly 2 px, so it's sharp on every screen */
+.mark {
+  flex: none;
+  width: 22px;
+  height: 24px;
+  fill: currentColor;
+  stroke: none;
+  shape-rendering: crispEdges;
+}
+.mark .ck {
+  fill: #48cd91;
+}
+.lock .ck {
+  fill: var(--g-aplus);
+}
+.lock .mark {
+  width: 27.5px;
+  height: 30px;
+}
+@media (min-resolution: 2.5dppx) {
+  .lock .mark {
+    width: 25.6667px;
+    height: 28px;
+  }
+}
 .mth {
   display: none !important;
 }
@@ -964,6 +989,9 @@ footer > .wrap {
   gap: 44px 24px;
 }
 .lock {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   font: 500 24px/1.16 var(--mono);
   text-transform: uppercase;
 }

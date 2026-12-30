@@ -92,9 +92,9 @@ ${
 <link rel="preload" href="/_site/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/_site/site.css?v=${v}">
 <script type="module" src="/_site/site.js?v=${v}"></script>
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="alternate icon" href="/favicon.ico" sizes="32x32">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/favicon.svg?v=${v}" type="image/svg+xml">
+<link rel="alternate icon" href="/favicon.ico?v=${v}" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=${v}">
 <meta property="og:site_name" content="api.qa">
 <meta property="og:type" content="website">
 <meta property="og:title" content="${title}">

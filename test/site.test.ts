@@ -14,6 +14,7 @@ import { MemoryCooldown } from '../src/cooldown.js'
 import type { Fetcher } from '../src/http.js'
 import { CHECKS } from '../src/site/checks.js'
 import * as site from '../src/site/serve.js'
+import { homeImage } from '../src/site/share.js'
 import { createApp, type App } from '../src/worker.js'
 import { goodTargetRoutes, makeFetcher } from './helpers.js'
 
@@ -49,6 +50,15 @@ describe('the pages', () => {
       titles.set(/<title>([^<]+)/.exec(html)![1]!, path)
     }
     expect(titles.size).toBe(new Set(all).size)
+  })
+
+  it('the logo is one drawing: in the header, the footer, the browser tab and share images', async () => {
+    const a = app()
+    const shape = /class="sh" d="([^"]+)"/.exec(await text(a, '/favicon.svg', '*/*'))![1]!
+    expect((await text(a, '/')).split(shape)).toHaveLength(3)
+    expect(homeImage()).toContain(shape)
+    for (const path of ['/favicon.ico', '/apple-touch-icon.png'])
+      expect((await get(a, path)).headers.get('content-type')).toBe('image/png')
   })
 
   it('an agent gets the same address as markdown', async () => {

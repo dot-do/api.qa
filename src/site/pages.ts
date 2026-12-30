@@ -1,7 +1,7 @@
 // Every page as a function: data in, HTML out, and the same page as markdown.
 // The Worker calls these to answer a request, and the browser calls the same ones to show a report that just arrived.
 import { ChevronRight, ChevronUp, Moon, Plus, Sun } from 'lucide-static'
-import { inner } from '../icons.js'
+import { inner, logo } from '../icons.js'
 import type { CheckResult, Evidence } from '../types.js'
 import {
   CHECKS,
@@ -721,7 +721,7 @@ const NAV: [string, string][] = [
   ['Pricing', 'pricing'],
 ]
 export const nav = () => `<a class="skip" href="#start">Skip to the page</a>
-<header id="nav"><div class="bar"><a class="logo" href="${H('top')}" aria-label="api.qa home"><span>api.qa</span></a>
+<header id="nav"><div class="bar"><a class="logo" href="${H('top')}" aria-label="api.qa home">${logo}<span>api.qa</span></a>
   <nav aria-label="Main" id="menu"><a href="${R('apis.ax')}" data-at="report">Report</a>${NAV.map(([t, u]) => `<a href="${L(u)}" data-at="${u}">${t}</a>`).join('')}<div class="mth"><span id="mth-l">Theme</span><div class="seg" role="radiogroup" aria-labelledby="mth-l"><button type="button" role="radio" data-theme-to="light"><span>Light</span></button><button type="button" role="radio" data-theme-to="dark"><span>Dark</span></button></div></div></nav>
   <button id="theme" type="button" aria-label="Switch theme">${use('sun').replace('<svg', '<svg class="su"')}${use('moon').replace('<svg', '<svg class="mo"')}</button>
   <button id="view" type="button" role="switch" aria-checked="false" aria-label="Read this page as an agent does"><i aria-hidden="true"></i><span aria-hidden="true">Human</span><span aria-hidden="true">Agent</span></button>
@@ -729,7 +729,7 @@ export const nav = () => `<a class="skip" href="#start">Skip to the page</a>
 <div id="glw" aria-hidden="true"><canvas id="gl"></canvas></div><canvas id="wipe" aria-hidden="true"></canvas>`
 export const agent = `<main id="agent" hidden aria-label="This page as markdown"><div class="wrap"><div class="wire"><p><b>GET</b> <span id="wire-url"></span></p><p>Accept: */*</p><p><b>200</b> text/markdown; charset=utf-8</p><p id="weight"></p></div><button class="btn ink" type="button" id="mdcopy"><span>Copy the whole page</span></button><div id="md" class="md"></div></div></main>`
 export const footer =
-  () => `<footer><div class="wrap"><div class="cols"><div class="brand"><p class="lock"><b>api.qa</b></p><p>Grades for APIs. Ten checks, run from the outside, the way an agent would.</p></div>
+  () => `<footer><div class="wrap"><div class="cols"><div class="brand"><p class="lock">${logo}<b>api.qa</b></p><p>Grades for APIs. Ten checks, run from the outside, the way an agent would.</p></div>
   <nav aria-label="Product"><h3>Product</h3><a href="${L('checks')}">The checks</a><a href="${L('how')}">How it works</a><a href="${L('docs')}">Docs</a><a href="${L('pricing')}">Pricing</a></nav>
   <nav aria-label="Reports"><h3>Reports</h3><a href="${R('api.qa')}">Our own grade</a><a href="${R('apis.ax')}">apis.ax</a><a href="${R('example.com')}">example.com</a></nav>
   <nav aria-label="Machines"><h3>Machines</h3><a href="https://api.qa/llms.txt">llms.txt</a><a href="https://api.qa/.well-known/agents.json">agents.json</a><a href="https://api.qa/openapi.json">OpenAPI</a><a href="https://github.com/dot-do/api.qa">GitHub</a><a href="https://www.npmjs.com/package/autonomous-qa">npm</a></nav>

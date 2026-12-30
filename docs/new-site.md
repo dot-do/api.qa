@@ -96,4 +96,3 @@ such as A-.
 - **A seal for other sites** at `/{domain}/seal.svg`: the live grade and date,
   linking to the report. It says "Graded A", never "certified".
 - **A page for site owners** who find the checker in their logs.
-- **A new logo.** The tab icon is still the old one.

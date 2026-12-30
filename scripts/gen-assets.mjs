@@ -1,106 +1,53 @@
 #!/usr/bin/env node
 /**
- * Generate the brand raster assets and emit them as a TypeScript module.
+ * Draw the PNG icons and write them, as base64, to src/assets.ts.
  *
  *   node scripts/gen-assets.mjs
  *
- * Produces `src/assets.ts` containing base64 payloads for:
- *   - apple-touch-icon.png  180x180
- *   - favicon.ico           32x32 (PNG bytes; browsers accept PNG under .ico)
+ *   - apple-touch-icon.png  180x180, the phone's home screen
+ *   - favicon.ico           32x32, for a browser with no SVG tab icons (it's a
+ *                           PNG, and browsers accept that under .ico)
  *
- * The Worker has no filesystem and no image pipeline, so these are inlined as
- * data. They are committed, so a normal build does NOT run this — rerun it only
- * when the mark, the tokens, or the card copy change.
- *
- * The two colors are read out of src/worker.ts, where the SVG favicon uses them,
- * so the PNG icons can't end up on a different ground. Share images aren't here:
- * the Worker draws those from each report (src/site/share.ts).
- *
- * Requires Google Chrome. Set CHROME=/path/to/chrome to override.
+ * They're inlined because a Worker has no filesystem, and committed, so a normal
+ * build doesn't run this. Run it again when the logo in src/icons.ts changes.
+ * Share images aren't here: the Worker draws those (src/site/share.ts).
  */
-
-import { execFileSync } from 'node:child_process'
-import { writeFileSync, mkdtempSync, readFileSync, existsSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { initWasm, Resvg } from '@resvg/resvg-wasm'
+import { build } from 'esbuild'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
-import { ShieldCheck } from 'lucide-static'
 
-const CHROME =
-  process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const root = fileURLToPath(new URL('..', import.meta.url))
+await initWasm(readFileSync(createRequire(import.meta.url).resolve('@resvg/resvg-wasm/index_bg.wasm')))
+const built = await build({ entryPoints: [join(root, 'src/icons.ts')], bundle: true, format: 'esm', write: false })
+const { tile } = await import(
+  `data:text/javascript;base64,${Buffer.from(built.outputFiles[0].contents).toString('base64')}`
+)
+const png = (svg) => Buffer.from(new Resvg(svg).render().asPng())
 
-if (!existsSync(CHROME)) {
-  console.error(`\nChrome not found at:\n  ${CHROME}\nSet CHROME=/path/to/chrome and rerun.\n`)
-  process.exit(1)
+const apple = png(tile(180, 11))
+const ico = png(tile(32, 2, 7))
+if (process.env.ASSET_OUT) {
+  writeFileSync(join(process.env.ASSET_OUT, 'apple-touch-icon.png'), apple)
+  writeFileSync(join(process.env.ASSET_OUT, 'favicon.png'), ico)
 }
 
-// --- the two colors, read from where the SVG favicon keeps them ------------
-
-const workerSrc = readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8')
-function color(name) {
-  const m = workerSrc.match(new RegExp(`export const ${name} = '([^']+)'`))
-  if (!m) throw new Error(`${name} not found in src/worker.ts`)
-  return m[1]
-}
-const T = { paper: color('FAVICON_GROUND'), teal: color('FAVICON_MARK') }
-
-/** Children of the lucide SVG, minus its own opening tag. */
-function inner(svg) {
-  const a = svg.indexOf('>'), b = svg.lastIndexOf('</svg>')
-  return svg.slice(a + 1, b).trim().replace(/\s+/g, ' ')
-}
-const SEAL = inner(ShieldCheck)
-
-function seal(size, color, strokeWidth = 2) {
-  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round">${SEAL}</svg>`
-}
-
-/** Square app icon: the mark on the dark UI ground. */
-function iconHtml(size) {
-  const pad = Math.round(size * 0.2)
-  return `<!doctype html><meta charset="utf-8">
-<style>*{box-sizing:border-box;margin:0}
-  body{width:${size}px;height:${size}px;background:${T.paper};
-    display:grid;place-items:center;overflow:hidden}</style>
-<div>${seal(size - pad * 2, T.teal, 2.2)}</div>`
-}
-
-// --- render ----------------------------------------------------------------
-const tmp = mkdtempSync(join(tmpdir(), 'apiqa-assets-'))
-
-function shot(html, name, w, h) {
-  const htmlPath = join(tmp, `${name}.html`)
-  const pngPath = join(tmp, `${name}.png`)
-  writeFileSync(htmlPath, html)
-  execFileSync(CHROME, [
-    '--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars',
-    `--window-size=${w},${h}`,
-    `--screenshot=${pngPath}`,
-    `file://${htmlPath}`,
-  ], { stdio: 'pipe' })
-  const bytes = readFileSync(pngPath)
-  console.log(`  ${name}.png  ${w}x${h}  ${(bytes.length / 1024).toFixed(1)} KB`)
-  if (process.env.ASSET_OUT) writeFileSync(join(process.env.ASSET_OUT, `${name}.png`), bytes)
-  return bytes.toString('base64')
-}
-
-console.log('\nrendering via Chrome:')
-const apple = shot(iconHtml(180), 'apple-touch-icon', 180, 180)
-const ico = shot(iconHtml(32), 'favicon', 32, 32)
-
-const out = `/**
- * GENERATED FILE — do not edit by hand.
+writeFileSync(
+  join(root, 'src/assets.ts'),
+  `/**
+ * GENERATED FILE: do not edit by hand.
  * Regenerate with: node scripts/gen-assets.mjs
  *
- * Base64 raster brand assets, inlined because a Worker has no filesystem.
- * Rendered by Chrome in the SVG favicon's two colors; the seal
- * glyph originates from \`lucide-static\`, the same source \`src/icons.ts\` uses.
+ * The logo in src/icons.ts as PNGs, inlined because a Worker has no filesystem.
  */
 
 /** 180x180 iOS home-screen icon. */
-export const APPLE_TOUCH_ICON_PNG_BASE64 = '${apple}'
+export const APPLE_TOUCH_ICON_PNG_BASE64 = '${apple.toString('base64')}'
 
 /** 32x32 legacy favicon (PNG bytes; every current browser accepts this). */
-export const FAVICON_PNG_BASE64 = '${ico}'
+export const FAVICON_PNG_BASE64 = '${ico.toString('base64')}'
 
 /** Decode a base64 asset into bytes a Response can stream. */
 export function assetBytes(b64: string): Uint8Array {
@@ -109,7 +56,6 @@ export function assetBytes(b64: string): Uint8Array {
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
   return out
 }
-`
-
-writeFileSync(new URL('../src/assets.ts', import.meta.url), out)
-console.log(`\nwrote src/assets.ts (${(out.length / 1024).toFixed(1)} KB source)`)
+`,
+)
+console.log(`apple-touch-icon ${apple.length} bytes, favicon ${ico.length} bytes`)
