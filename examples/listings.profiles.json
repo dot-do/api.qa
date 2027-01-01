@@ -1,0 +1,364 @@
+[
+  {
+    "$type": "PinnedSpec",
+    "name": "homes-first",
+    "version": "1",
+    "requirements": [
+      {
+        "id": "listing",
+        "kind": "endpoint",
+        "method": "GET",
+        "path": "/listings/demo-mls%3A701",
+        "expect": {
+          "status": 200,
+          "paths": [
+            {
+              "path": "id",
+              "equals": "demo-mls:701"
+            },
+            {
+              "path": "listPrice",
+              "equals": 325000
+            }
+          ]
+        }
+      },
+      {
+        "id": "wrong-source",
+        "kind": "endpoint",
+        "method": "GET",
+        "path": "/listings/demo-board%3A702",
+        "expect": {
+          "status": 404
+        }
+      },
+      {
+        "id": "mcp",
+        "kind": "endpoint",
+        "method": "POST",
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 8,
+          "method": "tools/call",
+          "params": {
+            "name": "listings_get",
+            "arguments": {
+              "id": "demo-mls:701"
+            }
+          }
+        },
+        "expect": {
+          "status": 200,
+          "paths": [
+            {
+              "path": "result.structuredContent.id",
+              "equals": "demo-mls:701"
+            },
+            {
+              "path": "result.structuredContent.listPrice",
+              "equals": 325000
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "$type": "PinnedSpec",
+    "name": "homes-update",
+    "version": "1",
+    "requirements": [
+      {
+        "id": "listing",
+        "kind": "endpoint",
+        "method": "GET",
+        "path": "/listings/demo-mls%3A701",
+        "expect": {
+          "status": 200,
+          "paths": [
+            {
+              "path": "id",
+              "equals": "demo-mls:701"
+            },
+            {
+              "path": "listPrice",
+              "equals": 319000
+            }
+          ]
+        }
+      },
+      {
+        "id": "wrong-source",
+        "kind": "endpoint",
+        "method": "GET",
+        "path": "/listings/demo-board%3A702",
+        "expect": {
+          "status": 404
+        }
+      },
+      {
+        "id": "mcp",
+        "kind": "endpoint",
+        "method": "POST",
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 8,
+          "method": "tools/call",
+          "params": {
+            "name": "listings_get",
+            "arguments": {
+              "id": "demo-mls:701"
+            }
+          }
+        },
+        "expect": {
+          "status": 200,
+          "paths": [
+            {
+              "path": "result.structuredContent.id",
+              "equals": "demo-mls:701"
+            },
+            {
+              "path": "result.structuredContent.listPrice",
+              "equals": 319000
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "$type": "PinnedSpec",
+    "name": "homes-withdrawn",
+    "version": "1",
+    "requirements": [
+      {
+        "id": "listing",
+        "kind": "endpoint",
+        "method": "GET",
+        "path": "/listings/demo-mls%3A701",
+        "expect": {
+          "status": 404
+        }
+      },
+      {
+        "id": "wrong-source",
+        "kind": "endpoint",
+        "method": "GET",
+        "path": "/listings/demo-board%3A702",
+        "expect": {
+          "status": 404
+        }
+      },
+      {
+        "id": "mcp",
+        "kind": "endpoint",
+        "method": "POST",
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 8,
+          "method": "tools/call",
+          "params": {
+            "name": "listings_get",
+            "arguments": {
+              "id": "demo-mls:701"
+            }
+          }
+        },
+        "expect": {
+          "status": 200,
+          "paths": [
+            {
+              "path": "result.isError",
+              "equals": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "$type": "PinnedSpec",
+    "name": "jobs-first",
+    "version": "1",
+    "requirements": [
+      {
+        "id": "listing",
+        "kind": "endpoint",
+        "method": "GET",
+        "path": "/listings/demo-board%3A702",
+        "expect": {
+          "status": 200,
+          "paths": [
+            {
+              "path": "id",
+              "equals": "demo-board:702"
+            },
+            {
+              "path": "title",
+              "equals": "Data Engineer"
+            }
+          ]
+        }
+      },
+      {
+        "id": "wrong-source",
+        "kind": "endpoint",
+        "method": "GET",
+        "path": "/listings/demo-mls%3A701",
+        "expect": {
+          "status": 404
+        }
+      },
+      {
+        "id": "mcp",
+        "kind": "endpoint",
+        "method": "POST",
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 8,
+          "method": "tools/call",
+          "params": {
+            "name": "listings_get",
+            "arguments": {
+              "id": "demo-board:702"
+            }
+          }
+        },
+        "expect": {
+          "status": 200,
+          "paths": [
+            {
+              "path": "result.structuredContent.id",
+              "equals": "demo-board:702"
+            },
+            {
+              "path": "result.structuredContent.title",
+              "equals": "Data Engineer"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "$type": "PinnedSpec",
+    "name": "jobs-update",
+    "version": "1",
+    "requirements": [
+      {
+        "id": "listing",
+        "kind": "endpoint",
+        "method": "GET",
+        "path": "/listings/demo-board%3A702",
+        "expect": {
+          "status": 200,
+          "paths": [
+            {
+              "path": "id",
+              "equals": "demo-board:702"
+            },
+            {
+              "path": "title",
+              "equals": "Senior Data Engineer"
+            }
+          ]
+        }
+      },
+      {
+        "id": "wrong-source",
+        "kind": "endpoint",
+        "method": "GET",
+        "path": "/listings/demo-mls%3A701",
+        "expect": {
+          "status": 404
+        }
+      },
+      {
+        "id": "mcp",
+        "kind": "endpoint",
+        "method": "POST",
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 8,
+          "method": "tools/call",
+          "params": {
+            "name": "listings_get",
+            "arguments": {
+              "id": "demo-board:702"
+            }
+          }
+        },
+        "expect": {
+          "status": 200,
+          "paths": [
+            {
+              "path": "result.structuredContent.id",
+              "equals": "demo-board:702"
+            },
+            {
+              "path": "result.structuredContent.title",
+              "equals": "Senior Data Engineer"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "$type": "PinnedSpec",
+    "name": "jobs-withdrawn",
+    "version": "1",
+    "requirements": [
+      {
+        "id": "listing",
+        "kind": "endpoint",
+        "method": "GET",
+        "path": "/listings/demo-board%3A702",
+        "expect": {
+          "status": 404
+        }
+      },
+      {
+        "id": "wrong-source",
+        "kind": "endpoint",
+        "method": "GET",
+        "path": "/listings/demo-mls%3A701",
+        "expect": {
+          "status": 404
+        }
+      },
+      {
+        "id": "mcp",
+        "kind": "endpoint",
+        "method": "POST",
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 8,
+          "method": "tools/call",
+          "params": {
+            "name": "listings_get",
+            "arguments": {
+              "id": "demo-board:702"
+            }
+          }
+        },
+        "expect": {
+          "status": 200,
+          "paths": [
+            {
+              "path": "result.isError",
+              "equals": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

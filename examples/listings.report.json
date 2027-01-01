@@ -1,0 +1,416 @@
+{
+  "mode": "local unsigned advisory",
+  "pin": "411d77f1099aabff0061a88fd642b38c9e7e7be20e58095b4e87cefa69a9cdbd",
+  "profiles": [
+    {
+      "name": "homes-first",
+      "digest": "9559e5e948a5d2e211703573862d62a08cf1bd6006c386621706c29c0d9bb3cf",
+      "verdicts": {
+        "listing": "pass",
+        "wrong-source": "pass",
+        "mcp": "pass"
+      },
+      "passed": true
+    },
+    {
+      "name": "homes-update",
+      "digest": "5527e390663bbf5c7b0ec5d92edc37bbbcd4ea1d9c59c9d1690e7594878c1722",
+      "verdicts": {
+        "listing": "pass",
+        "wrong-source": "pass",
+        "mcp": "pass"
+      },
+      "passed": true
+    },
+    {
+      "name": "homes-withdrawn",
+      "digest": "a3edd688fdc753e6e09d606c1033f82fc6783a7b0834b340498f54dd24531d10",
+      "verdicts": {
+        "listing": "pass",
+        "wrong-source": "pass",
+        "mcp": "pass"
+      },
+      "passed": true
+    },
+    {
+      "name": "jobs-first",
+      "digest": "07a75f8b0c16db60ae28ec58ff459faf1928cc3c7bd4b72f1f4e0b72407e7307",
+      "verdicts": {
+        "listing": "pass",
+        "wrong-source": "pass",
+        "mcp": "pass"
+      },
+      "passed": true
+    },
+    {
+      "name": "jobs-update",
+      "digest": "30645d6c809a6f7318b3b4289777b91a529e86ccab3019cde3037a861aeee07b",
+      "verdicts": {
+        "listing": "pass",
+        "wrong-source": "pass",
+        "mcp": "pass"
+      },
+      "passed": true
+    },
+    {
+      "name": "jobs-withdrawn",
+      "digest": "ea3bfb6b520c23821d01a698067ee37dddb92715799f615a8a164f1a5408577a",
+      "verdicts": {
+        "listing": "pass",
+        "wrong-source": "pass",
+        "mcp": "pass"
+      },
+      "passed": true
+    }
+  ],
+  "staleControl": {
+    "name": "homes-update",
+    "digest": "5527e390663bbf5c7b0ec5d92edc37bbbcd4ea1d9c59c9d1690e7594878c1722",
+    "verdicts": {
+      "listing": "fail",
+      "wrong-source": "pass",
+      "mcp": "fail"
+    },
+    "passed": false
+  },
+  "passed": 18,
+  "status": "pass",
+  "synthetic": true,
+  "attested": false,
+  "contractStatus": "pass",
+  "replay": {
+    "status": "pass",
+    "passed": true,
+    "attested": false,
+    "summary": {
+      "pass": 18,
+      "fail": 0,
+      "inconclusive": 0
+    },
+    "failed": [],
+    "inconclusive": [],
+    "claims": [
+      {
+        "id": "homes-first/listing",
+        "expected": {
+          "status": 200,
+          "id": "demo-mls:701",
+          "listPrice": 325000
+        }
+      },
+      {
+        "id": "homes-first/wrong-source",
+        "expected": {
+          "status": 404
+        }
+      },
+      {
+        "id": "homes-first/mcp",
+        "expected": {
+          "status": 200,
+          "result.structuredContent.id": "demo-mls:701",
+          "result.structuredContent.listPrice": 325000
+        }
+      },
+      {
+        "id": "homes-update/listing",
+        "expected": {
+          "status": 200,
+          "id": "demo-mls:701",
+          "listPrice": 319000
+        }
+      },
+      {
+        "id": "homes-update/wrong-source",
+        "expected": {
+          "status": 404
+        }
+      },
+      {
+        "id": "homes-update/mcp",
+        "expected": {
+          "status": 200,
+          "result.structuredContent.id": "demo-mls:701",
+          "result.structuredContent.listPrice": 319000
+        }
+      },
+      {
+        "id": "homes-withdrawn/listing",
+        "expected": {
+          "status": 404
+        }
+      },
+      {
+        "id": "homes-withdrawn/wrong-source",
+        "expected": {
+          "status": 404
+        }
+      },
+      {
+        "id": "homes-withdrawn/mcp",
+        "expected": {
+          "status": 200,
+          "result.isError": true
+        }
+      },
+      {
+        "id": "jobs-first/listing",
+        "expected": {
+          "status": 200,
+          "id": "demo-board:702",
+          "title": "Data Engineer"
+        }
+      },
+      {
+        "id": "jobs-first/wrong-source",
+        "expected": {
+          "status": 404
+        }
+      },
+      {
+        "id": "jobs-first/mcp",
+        "expected": {
+          "status": 200,
+          "result.structuredContent.id": "demo-board:702",
+          "result.structuredContent.title": "Data Engineer"
+        }
+      },
+      {
+        "id": "jobs-update/listing",
+        "expected": {
+          "status": 200,
+          "id": "demo-board:702",
+          "title": "Senior Data Engineer"
+        }
+      },
+      {
+        "id": "jobs-update/wrong-source",
+        "expected": {
+          "status": 404
+        }
+      },
+      {
+        "id": "jobs-update/mcp",
+        "expected": {
+          "status": 200,
+          "result.structuredContent.id": "demo-board:702",
+          "result.structuredContent.title": "Senior Data Engineer"
+        }
+      },
+      {
+        "id": "jobs-withdrawn/listing",
+        "expected": {
+          "status": 404
+        }
+      },
+      {
+        "id": "jobs-withdrawn/wrong-source",
+        "expected": {
+          "status": 404
+        }
+      },
+      {
+        "id": "jobs-withdrawn/mcp",
+        "expected": {
+          "status": 200,
+          "result.isError": true
+        }
+      }
+    ],
+    "observations": [
+      {
+        "id": "homes-first/listing",
+        "actual": {
+          "status": 200,
+          "id": "demo-mls:701",
+          "listPrice": 325000
+        }
+      },
+      {
+        "id": "homes-first/wrong-source",
+        "actual": {
+          "status": 404
+        }
+      },
+      {
+        "id": "homes-first/mcp",
+        "actual": {
+          "status": 200,
+          "result.structuredContent.id": "demo-mls:701",
+          "result.structuredContent.listPrice": 325000
+        }
+      },
+      {
+        "id": "homes-update/listing",
+        "actual": {
+          "status": 200,
+          "id": "demo-mls:701",
+          "listPrice": 319000
+        }
+      },
+      {
+        "id": "homes-update/wrong-source",
+        "actual": {
+          "status": 404
+        }
+      },
+      {
+        "id": "homes-update/mcp",
+        "actual": {
+          "status": 200,
+          "result.structuredContent.id": "demo-mls:701",
+          "result.structuredContent.listPrice": 319000
+        }
+      },
+      {
+        "id": "homes-withdrawn/listing",
+        "actual": {
+          "status": 404
+        }
+      },
+      {
+        "id": "homes-withdrawn/wrong-source",
+        "actual": {
+          "status": 404
+        }
+      },
+      {
+        "id": "homes-withdrawn/mcp",
+        "actual": {
+          "status": 200,
+          "result.isError": true
+        }
+      },
+      {
+        "id": "jobs-first/listing",
+        "actual": {
+          "status": 200,
+          "id": "demo-board:702",
+          "title": "Data Engineer"
+        }
+      },
+      {
+        "id": "jobs-first/wrong-source",
+        "actual": {
+          "status": 404
+        }
+      },
+      {
+        "id": "jobs-first/mcp",
+        "actual": {
+          "status": 200,
+          "result.structuredContent.id": "demo-board:702",
+          "result.structuredContent.title": "Data Engineer"
+        }
+      },
+      {
+        "id": "jobs-update/listing",
+        "actual": {
+          "status": 200,
+          "id": "demo-board:702",
+          "title": "Senior Data Engineer"
+        }
+      },
+      {
+        "id": "jobs-update/wrong-source",
+        "actual": {
+          "status": 404
+        }
+      },
+      {
+        "id": "jobs-update/mcp",
+        "actual": {
+          "status": 200,
+          "result.structuredContent.id": "demo-board:702",
+          "result.structuredContent.title": "Senior Data Engineer"
+        }
+      },
+      {
+        "id": "jobs-withdrawn/listing",
+        "actual": {
+          "status": 404
+        }
+      },
+      {
+        "id": "jobs-withdrawn/wrong-source",
+        "actual": {
+          "status": 404
+        }
+      },
+      {
+        "id": "jobs-withdrawn/mcp",
+        "actual": {
+          "status": 200,
+          "result.isError": true
+        }
+      }
+    ],
+    "staleControl": {
+      "status": "fail",
+      "passed": false,
+      "attested": false,
+      "summary": {
+        "pass": 1,
+        "fail": 2,
+        "inconclusive": 0
+      },
+      "failed": [
+        "homes-update/listing",
+        "homes-update/mcp"
+      ],
+      "inconclusive": [],
+      "claims": [
+        {
+          "id": "homes-update/listing",
+          "expected": {
+            "status": 200,
+            "id": "demo-mls:701",
+            "listPrice": 319000
+          }
+        },
+        {
+          "id": "homes-update/wrong-source",
+          "expected": {
+            "status": 404
+          }
+        },
+        {
+          "id": "homes-update/mcp",
+          "expected": {
+            "status": 200,
+            "result.structuredContent.id": "demo-mls:701",
+            "result.structuredContent.listPrice": 319000
+          }
+        }
+      ],
+      "observations": [
+        {
+          "id": "homes-update/listing",
+          "actual": {
+            "status": 200,
+            "id": "demo-mls:701",
+            "listPrice": 325000
+          }
+        },
+        {
+          "id": "homes-update/wrong-source",
+          "actual": {
+            "status": 404
+          }
+        },
+        {
+          "id": "homes-update/mcp",
+          "actual": {
+            "status": 200,
+            "result.structuredContent.id": "demo-mls:701",
+            "result.structuredContent.listPrice": 325000
+          }
+        }
+      ]
+    },
+    "staleDetected": true
+  },
+  "sourceSha256": "068f22a2e6ec9da86cdf5c2484baa6ae3ecb8d630b3903f58e4759232e6d6ec9",
+  "vocabulary": "listings@1",
+  "vocabularySha256": "c5d1d326c040503b07ed8183f4c2dacd4b7a9416424ca2d5c49255eae32a200c"
+}
