@@ -54,5 +54,11 @@ it('CI distinguishes a stale HTTP 200 from an unreachable endpoint and accepts t
     expect(ci).toMatchObject({ verdict: 'FAILED', exitCode: 1 })
     expect(ci.suites[0]?.cases.find((c) => c.id === 'current')?.detail).toMatch(cause)
   }
-  expect(jsonReport(corrected)).toMatchObject({ verdict: 'PASSED', exitCode: 0 })
+  expect(corrected.requirements).toContainEqual(expect.objectContaining({ id: 'current', verdict: 'pass' }))
+  expect(corrected.evidence.items).toContainEqual(expect.objectContaining({
+    role: 'pinned:current', method: 'GET', url: `${GOOD}/limits`, status: 200,
+  }))
+  const ci = jsonReport(corrected)
+  expect(ci).toMatchObject({ verdict: 'PASSED', exitCode: 0 })
+  expect(ci.suites[0]?.cases.find((c) => c.id === 'current')?.status).toBe('pass')
 })
