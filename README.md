@@ -1,17 +1,18 @@
 # autonomous-qa — the external verifier for agent-first APIs
 
-**AX = Agent eXperience** — what DX was to developers, AX is to agents.
+Verify from the buyer’s side that each API release delivers what it promises.
 
-An AI agent won't integrate an API it can't trust, and a principal can't *prove*
-their API works for agents by asserting it — assertions are exactly what
-Goodharted fleets produce. **api.qa is the proof mechanism of the agent-first
-arc**: the external, third-party verifier that grades a surface from its
-*published contracts*, held **outside the building fleet's write access** so the
-fleet it grades can't edit its own test. Verification is deterministic,
-Ed25519-attested, and replayable — and it's self-referential: **api.qa grades
-itself with its own checks, 10/10** (see [SELF-TEST.md](./SELF-TEST.md)). Full
-program framing: the
-[agent-first StoryBrand](https://apis.ax/axp) and the `.ax` messaging spine.
+[Orchestrator brief](DEV.md) · [Roadmap](ROADMAP.md)
+
+A release can return HTTP 200 and still give a buyer yesterday’s answer.
+The verifier checks the API through its published interface. Keep the
+pinned expectations and the authority to sign verdicts outside the builder’s control.
+
+Start with an advisory grade for an authorized target. For a release decision,
+use a [pinned contract](#the-hill-climb-harness-pinned-spec-mode) and require
+independent evidence for that release. The [self-test](SELF-TEST.md) records
+a replay of the verifier’s own checks. See the [Agent eXperience Protocol](https://apis.ax/axp)
+and the [design](DESIGN.md) for how grades and attestations work.
 
 `autonomous-qa` is the npm name for the concept and reference client; the hosted
 service lives at **[api.qa](https://api.qa)**.
